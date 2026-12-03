@@ -9,8 +9,8 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const result=(networks=[])=>({scanned:true,networks:networks.map(ssid=>({ssid,rssi:-50}))});
 function page({configured=false,currentFails=false,initial=result(['Home','Hotspot'])}={}) {
   const elements=new Map(),calls=[];
-  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))elements.set(id,{
-    value:'',textContent:'',hidden:false,disabled:false,required:false,checked:false,options:[],
+  for(const [tag,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g))elements.set(id,{
+    value:'',textContent:'',hidden:false,disabled:false,required:false,checked:/\bchecked\b/.test(tag),options:[],
     replaceChildren(...options){this.options=options;this.value=options[0]?.value||''},
     add(option){this.options.push(option)}
   });
@@ -67,6 +67,45 @@ test('keep-Wi-Fi, pairing-code zeros, save retry and successful save retain thei
   const p=page({configured:true});await tick();assert.equal(p.el('wifi').disabled,true);assert.equal(p.el('password').disabled,true);
   p.el('token').value='0012';p.setSave(async()=>({ok:false,text:async()=> 'retry'}));await p.submit();
   const data=JSON.parse(p.calls.at(-1).options.body);assert.equal(data.keepWifi,true);assert.equal(data.token,'0012');assert.equal(data.port,3101);assert.equal('password' in data,false);
+  assert.equal(data.targets.antigravity.enabled,false);assert.equal(data.targets.claude.enabled,false);assert.equal(data.targets.codex.enabled,false);
+  assert.equal(data.themeLink,false);assert.equal(data.themeMap,0);
   assert.equal(p.el('save').disabled,false);assert.equal(p.el('afterSave').hidden,false);
   p.setSave(async()=>({ok:true,text:async()=> 'saved'}));await p.submit();assert.equal(p.el('save').disabled,true);assert.equal(p.el('refresh').disabled,true);assert.equal(p.el('afterSave').hidden,true);
+});
+test('multi-target config and per-avatar themeMap serialize accurately',async()=>{
+  const p=page({configured:true});await tick();
+  p.el('token').value='0012';
+  p.el('agEnabled').checked=true;p.el('agEnabled').onchange();p.el('agPort').value='3102';
+  p.el('clEnabled').checked=true;p.el('clEnabled').onchange();p.el('clPort').value='3103';
+  p.el('cxEnabled').checked=true;p.el('cxEnabled').onchange();p.el('cxPort').value='3104';
+  p.el('themeLink').checked=true;p.el('themeLink').onchange();
+  p.el('themeTarget6').value='1'; // 哈基米 -> Antigravity (1)
+  p.el('themeTarget3').value='2'; // Claude -> Claude (2)
+  p.el('themeTarget5').value='3'; // ChatGPT -> Codex (3)
+  await p.submit();
+  const data=JSON.parse(p.calls.at(-1).options.body);
+  assert.equal(data.targets.antigravity.enabled,true);
+  assert.equal(data.targets.antigravity.port,3102);
+  assert.equal(data.targets.claude.enabled,true);
+  assert.equal(data.targets.claude.port,3103);
+  assert.equal(data.targets.codex.enabled,true);
+  assert.equal(data.targets.codex.port,3104);
+  assert.equal(data.themeLink,true);
+  assert.equal(data.themeMap,((1<<(6*2))|(2<<(3*2))|(3<<(5*2)))>>>0);
+});
+test('custom IP and pairing code validation per target works cleanly',async()=>{
+  const p=page({configured:true});await tick();
+  p.el('cxEnabled').checked=true;
+  p.el('cxFollowIp').checked=false;p.el('cxFollowToken').checked=false;
+  p.el('cxEnabled').onchange();
+  assert.equal(p.el('cxIp').required,true);
+  assert.equal(p.el('cxToken').required,true);
+  p.el('token').value='0012';p.el('cxIp').value='192.168.137.1';p.el('cxToken').value='5678';
+  await p.submit();
+  const data=JSON.parse(p.calls.at(-1).options.body);
+  assert.equal(data.targets.codex.enabled,true);
+  assert.equal(data.targets.codex.followIp,false);
+  assert.equal(data.targets.codex.ip,'192.168.137.1');
+  assert.equal(data.targets.codex.followToken,false);
+  assert.equal(data.targets.codex.token,'5678');
 });

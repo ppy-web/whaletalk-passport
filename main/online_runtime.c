@@ -60,6 +60,17 @@ static profile_request_t profile_request;
 static atomic_bool profile_save_failed;
 static atomic_uint selected_theme=ONLINE_THEME_WHALE,theme_revision;
 static atomic_bool theme_save_failed;
+static atomic_uint selected_target=ONLINE_TARGET_DSH,target_revision;
+static atomic_bool target_save_failed,secondary_available;
+static atomic_uint enabled_targets_mask=1u;
+static atomic_bool theme_link_enabled,theme_link_save_failed;
+static atomic_uint theme_link_revision,theme_target_map;
+static atomic_bool target_switch_pending,switching_target;
+static int64_t target_switch_due_us;
+static char target_notice[48];
+static bool target_notice_error;
+static uint64_t target_notice_until_ms;
+static atomic_uint active_target=ONLINE_TARGET_DSH;
 static atomic_bool theme_storage_available;
 static atomic_uint selected_idle=ONLINE_IDLE_1_MIN,idle_revision;
 static atomic_bool idle_save_failed;
@@ -143,15 +154,50 @@ static void state(online_phase_t p,const char *message) {
     portEXIT_CRITICAL(&state_lock);
     if(p==ONLINE_SETUP || p==ONLINE_THINKING || p==ONLINE_SPEAKING)online_set_standby(false);
 }
+static void set_target_notice(const char *text,bool is_error) {
+    uint64_t now_ms=(uint64_t)(esp_timer_get_time()/1000);
+    portENTER_CRITICAL(&state_lock);
+    snprintf(target_notice,sizeof(target_notice),"%s",text?text:"");
+    target_notice_error=is_error;
+    target_notice_until_ms=now_ms+2500;
+    portEXIT_CRITICAL(&state_lock);
+}
+static void schedule_target_switch(online_target_t next,unsigned delay_ms,bool announce) {
+    atomic_store(&selected_target,next);
+    atomic_store(&target_save_failed,!atomic_load(&theme_storage_available));
+    atomic_fetch_add(&target_revision,1);
+    portENTER_CRITICAL(&state_lock);
+    target_switch_due_us=delay_ms?(esp_timer_get_time()+(int64_t)delay_ms*1000):0;
+    portEXIT_CRITICAL(&state_lock);
+    atomic_store(&target_switch_pending,true);
+    if(announce) {
+        char msg[48];
+        snprintf(msg,sizeof(msg),"已切换：%s",online_target_name(next));
+        set_target_notice(msg,false);
+    }
+    TaskHandle_t task=atomic_load(&network_worker);if(task)xTaskNotifyGive(task);
+    task=atomic_load(&maintenance_worker);if(task)xTaskNotifyGive(task);
+}
+static online_target_t resolve_linked_target(online_theme_t theme) {
+    online_target_t linked=online_theme_map_get((uint32_t)atomic_load(&theme_target_map),theme);
+    uint8_t mask=(uint8_t)atomic_load(&enabled_targets_mask);
+    return (mask & (1u<<(unsigned)linked))?linked:ONLINE_TARGET_DSH;
+}
 void online_snapshot(online_status_t *out) {
+    uint64_t now_ms=(uint64_t)(esp_timer_get_time()/1000);
     portENTER_CRITICAL(&state_lock);*out=status;
     char feedback_text[sizeof(out->message)];
-    online_feedback_text(&feedback,(uint64_t)(esp_timer_get_time()/1000),feedback_text,sizeof(feedback_text));
+    online_feedback_text(&feedback,now_ms,feedback_text,sizeof(feedback_text));
     /* Progress labels point to immutable strings owned by online_state.c. */
     out->progress=feedback.phase;
     out->feedback_visible=feedback_text[0]!='\0';
     out->feedback_error=feedback.problem!=NULL;
     if(out->feedback_visible)snprintf(out->message,sizeof(out->message),"%s",feedback_text);
+    else if(target_notice[0] && now_ms<target_notice_until_ms) {
+        snprintf(out->message,sizeof(out->message),"%s",target_notice);
+        out->feedback_visible=true;
+        out->feedback_error=target_notice_error;
+    }
     portEXIT_CRITICAL(&state_lock);
     unsigned mode=atomic_load(&ptt_mode),problem=atomic_load(&ptt_problem);
     out->ptt_recording=mode==PTT_ACTIVE;
@@ -170,6 +216,12 @@ void online_snapshot(online_status_t *out) {
     out->has_ip=atomic_load(&got_ip);
     out->audio_ok=audio_available;
     out->theme=online_theme_normalize(atomic_load(&selected_theme));out->theme_save_failed=atomic_load(&theme_save_failed);
+    out->target=online_target_normalize(atomic_load(&selected_target));
+    out->enabled_targets_mask=(uint8_t)atomic_load(&enabled_targets_mask);
+    out->secondary_configured=atomic_load(&secondary_available);
+    out->target_save_failed=atomic_load(&target_save_failed);
+    out->theme_link=atomic_load(&theme_link_enabled);
+    out->theme_link_save_failed=atomic_load(&theme_link_save_failed);
     out->idle=online_idle_normalize(atomic_load(&selected_idle));out->idle_save_failed=atomic_load(&idle_save_failed);
     out->background=online_background_normalize(atomic_load(&selected_background));
     out->custom_background=online_background_custom_available();
@@ -237,8 +289,46 @@ void online_select_profile(const char *ssid) {request_profile(ssid,false);}
 void online_delete_profile(const char *ssid) {request_profile(ssid,true);}
 void online_cycle_theme(void) {
     unsigned current=atomic_load(&selected_theme);
-    while(!atomic_compare_exchange_weak(&selected_theme,&current,online_theme_next(online_theme_normalize(current)))) {}
+    online_theme_t next=online_theme_next(online_theme_normalize(current));
+    while(!atomic_compare_exchange_weak(&selected_theme,&current,(unsigned)next)) {
+        next=online_theme_next(online_theme_normalize(current));
+    }
     atomic_store(&theme_save_failed,!atomic_load(&theme_storage_available));atomic_fetch_add(&theme_revision,1);
+    if(atomic_load(&theme_link_enabled) && atomic_load(&secondary_available)) {
+        online_target_t linked=resolve_linked_target(next);
+        if(linked!=online_target_normalize(atomic_load(&selected_target))) {
+            schedule_target_switch(linked,700,false);
+        }
+    }
+}
+void online_toggle_target(void) {
+    uint8_t mask=(uint8_t)atomic_load(&enabled_targets_mask);
+    if((mask & ~1u)==0) {
+        set_target_notice("未配置其他软件",true);
+        cue_request(CUE_ERROR);
+        return;
+    }
+    online_target_t current=online_target_normalize(atomic_load(&selected_target));
+    online_target_t next=online_target_next_enabled(current,mask);
+    online_cancel();
+    schedule_target_switch(next,0,true);
+}
+void online_toggle_theme_link(void) {
+    bool current=atomic_load(&theme_link_enabled);
+    bool next=!current;
+    while(!atomic_compare_exchange_weak(&theme_link_enabled,&current,next)) {
+        next=!current;
+    }
+    atomic_store(&theme_link_save_failed,!atomic_load(&theme_storage_available));
+    atomic_fetch_add(&theme_link_revision,1);
+    if(next && atomic_load(&secondary_available)) {
+        online_target_t linked=resolve_linked_target(online_theme_normalize(atomic_load(&selected_theme)));
+        if(linked!=online_target_normalize(atomic_load(&selected_target))) {
+            online_cancel();
+            schedule_target_switch(linked,0,true);
+        }
+    }
+    TaskHandle_t task=atomic_load(&maintenance_worker);if(task)xTaskNotifyGive(task);
 }
 void online_cycle_idle(void) {
     unsigned current=atomic_load(&selected_idle);
@@ -320,7 +410,7 @@ static void process_profile_request(void) {
 }
 static void theme_task(void *arg) {
     (void)arg;unsigned saved_revision=0,saved_idle_revision=0,saved_background_revision=0,saved_brightness_revision=0,saved_overlay_revision=0,saved_cues_revision=0;
-    unsigned saved_volume_revision=0;
+    unsigned saved_volume_revision=0,saved_target_revision=0,saved_theme_link_revision=0;
     atomic_store(&maintenance_worker,xTaskGetCurrentTaskHandle());
     bool display_suspended=false;
     for(;;) {
@@ -373,6 +463,18 @@ static void theme_task(void *arg) {
             bool ok=online_volume_save(atomic_load(&volume));
             atomic_store(&volume_save_failed,!ok);saved_volume_revision=volume_changed;
             if(!ok)ESP_LOGW("whale_theme","volume preference persistence failed");
+        }
+        unsigned target_changed=atomic_load(&target_revision);
+        if(target_changed!=saved_target_revision && snapshot.phase!=ONLINE_SPEAKING && snapshot.phase!=ONLINE_THINKING) {
+            bool ok=online_target_save(online_target_normalize(atomic_load(&selected_target)));
+            atomic_store(&target_save_failed,!ok);saved_target_revision=target_changed;
+            if(!ok)ESP_LOGW("whale_theme","target preference persistence failed");
+        }
+        unsigned link_changed=atomic_load(&theme_link_revision);
+        if(link_changed!=saved_theme_link_revision && snapshot.phase!=ONLINE_SPEAKING && snapshot.phase!=ONLINE_THINKING) {
+            bool ok=online_theme_link_save(atomic_load(&theme_link_enabled));
+            atomic_store(&theme_link_save_failed,!ok);saved_theme_link_revision=link_changed;
+            if(!ok)ESP_LOGW("whale_theme","theme-link preference persistence failed");
         }
         ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(atomic_load(&standby_requested)?1000:150));
     }
@@ -454,7 +556,10 @@ static void receive_message(void) {
             atomic_fetch_add(&epoch,1);
             atomic_store(&suppress_audio,false);
             response_id[0]=0;
-            state(ONLINE_THINKING,"正在请教 DSH");
+            static const char *const thinking_labels[ONLINE_TARGET_COUNT]={
+                "正在请教 DSH","正在连接 Antigravity","正在连接 Claude","正在连接 Codex"
+            };
+            state(ONLINE_THINKING,thinking_labels[online_target_normalize(atomic_load(&active_target))]);
         }
     } else if(!strcmp(type,"voice.ptt.started")) {
         unsigned sequence=atomic_load(&ptt_sequence);
@@ -546,6 +651,7 @@ static void websocket_event(void *arg,esp_event_base_t base,int32_t id,void *dat
         atomic_store(&connected,true);atomic_store(&hello_pending,true);frame_used=0;
         state(ONLINE_CONNECTING,"正在启动语音服务");
     } else if(id==WEBSOCKET_EVENT_DISCONNECTED || id==WEBSOCKET_EVENT_ERROR || id==WEBSOCKET_EVENT_CLOSED) {
+        if(atomic_load(&switching_target))return;
         if(id==WEBSOCKET_EVENT_ERROR && data) {
             const esp_websocket_event_data_t *problem=data;
             connection_http=problem->error_handle.esp_ws_handshake_status_code;
@@ -754,7 +860,8 @@ static void audio_task(void *arg) {
             if(strcmp(active,p.id)) {
                 if(active[0])receipt("playback.cancelled",active);
                 snprintf(active,sizeof(active),"%s",p.id);active_epoch=p.epoch;
-                receipt("playback.started",active);state(ONLINE_SPEAKING,"DSH");
+                receipt("playback.started",active);
+                state(ONLINE_SPEAKING,online_target_name(online_target_normalize(atomic_load(&active_target))));
             }
             unsigned requested_volume=atomic_load(&volume);
             if(applied_volume!=(int)requested_volume) {
@@ -822,12 +929,87 @@ static void audio_task(void *arg) {
         }
     }
 }
+static void update_status_host(const online_config_t *resolved,online_target_t target) {
+    portENTER_CRITICAL(&state_lock);
+    status.configured=true;status.token_set=resolved->token[0]!=0;
+    status.target=target;
+    snprintf(status.ssid,sizeof(status.ssid),"%s",resolved->ssid);
+    const char *host=strstr(resolved->url,"://");host=host?host+3:resolved->url;
+    size_t host_len=strcspn(host,"/");if(host_len>=sizeof(status.host))host_len=sizeof(status.host)-1;
+    memcpy(status.host,host,host_len);status.host[host_len]=0;
+    portEXIT_CRITICAL(&state_lock);
+}
+static bool init_gateway_socket(const online_config_t *resolved) {
+    char headers[240]={0};
+    if(resolved->token[0])snprintf(headers,sizeof(headers),"Authorization: Bearer %s\r\n",resolved->token);
+    esp_websocket_client_config_t ws={.uri=resolved->url,.headers=resolved->token[0]?headers:NULL,.buffer_size=2048,.task_stack=6144,
+        .keep_alive_enable=true,.keep_alive_idle=10,.keep_alive_interval=5,.keep_alive_count=3,
+        .ping_interval_sec=10,.pingpong_timeout_sec=120,.network_timeout_ms=8000,.reconnect_timeout_ms=5000,.enable_close_reconnect=true,.crt_bundle_attach=esp_crt_bundle_attach};
+    gateway_socket=esp_websocket_client_init(&ws);
+    memset(headers,0,sizeof(headers));
+    if(!gateway_socket || esp_websocket_register_events(gateway_socket,WEBSOCKET_EVENT_ANY,websocket_event,NULL)!=ESP_OK) {
+        if(gateway_socket){esp_websocket_client_destroy(gateway_socket);gateway_socket=NULL;}
+        return false;
+    }
+    return true;
+}
+static void perform_target_switch(online_input_control_t *input) {
+    online_config_t primary={0},resolved={0};
+    online_targets_t targets={0};
+    online_target_t requested=online_target_normalize(atomic_load(&selected_target)),effective=ONLINE_TARGET_DSH;
+    bool ok=online_profile_current(&primary) && online_targets_load(&targets);
+    uint8_t mask=ok?online_targets_enabled_mask(&targets):(1u<<ONLINE_TARGET_DSH);
+    atomic_store(&enabled_targets_mask,mask);
+    atomic_store(&secondary_available,(mask & ~1u)!=0);
+    if(ok)ok=online_targets_resolve(&primary,&targets,requested,&resolved,&effective);
+    if(!ok || effective==online_target_normalize(atomic_load(&active_target))) {
+        memset(&primary,0,sizeof(primary));memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));
+        return;
+    }
+    atomic_store(&switching_target,true);
+    if(gateway_socket) {
+        esp_websocket_client_stop(gateway_socket);
+        esp_websocket_client_destroy(gateway_socket);
+        gateway_socket=NULL;
+    }
+    negotiated=false;response_id[0]=0;message_active=false;
+    frame_used=0;frame_base=0;chunk_used=0;chunk_total=0;
+    connection_http=0;connection_errno=0;backend_problem=NULL;
+    xQueueReset(playback);xQueueReset(receipts);
+    atomic_store(&connected,false);atomic_store(&ready,false);atomic_store(&fault,false);
+    atomic_store(&host_busy,false);atomic_store(&host_capturing,false);
+    atomic_store(&suppress_audio,true);atomic_store(&ptt_supported,false);
+    atomic_store(&ptt_reply,false);atomic_store(&ptt_mode,PTT_IDLE);
+    atomic_store(&hello_pending,false);atomic_store(&cancel_pending,false);
+    atomic_fetch_add(&epoch,1);
+    input->synced=false;
+    atomic_store(&active_target,effective);
+    atomic_store(&selected_target,effective);
+    update_status_host(&resolved,effective);
+    bool created=init_gateway_socket(&resolved);
+    memset(&primary,0,sizeof(primary));memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));
+    atomic_store(&switching_target,false);
+    if(!created) {
+        online_target_save(effective);
+        esp_restart();
+    }
+    char connecting[48];
+    snprintf(connecting,sizeof(connecting),"正在连接 %s",online_target_name(effective));
+    state(ONLINE_CONNECTING,connecting);
+    esp_websocket_client_start(gateway_socket);
+}
 static void network_task(void *arg) {
     (void)arg;
     if(nvs_flash_init()!=ESP_OK || esp_netif_init()!=ESP_OK || esp_event_loop_create_default()!=ESP_OK) {
         state(ONLINE_ERROR,"系统初始化失败");vTaskDelete(NULL);return;
     }
-    atomic_store(&selected_theme,online_theme_load());
+    online_theme_t initial_theme=online_theme_load();
+    atomic_store(&selected_theme,initial_theme);
+    online_target_t initial_target=online_target_load();
+    bool link_on=online_theme_link_load();
+    uint32_t theme_map=online_theme_map_load();
+    atomic_store(&theme_link_enabled,link_on);
+    atomic_store(&theme_target_map,theme_map);
     atomic_store(&selected_idle,online_idle_load());
     atomic_store(&selected_brightness,online_brightness_load());
     atomic_store(&overlay,online_overlay_load());
@@ -851,29 +1033,40 @@ static void network_task(void *arg) {
     atomic_store(&idle_save_failed,!theme_worker);
     atomic_store(&overlay_save_failed,!theme_worker);
     atomic_store(&cues_save_failed,!theme_worker);
+    atomic_store(&target_save_failed,!theme_worker);
+    atomic_store(&theme_link_save_failed,!theme_worker);
     if(!online_load_config(&config)) {
         state(ONLINE_CONNECTING,"正在扫描附近 Wi-Fi");
         char info[128];esp_err_t e=online_start_setup(info,sizeof(info));state(e==ESP_OK?ONLINE_SETUP:ONLINE_ERROR,e==ESP_OK?info:"配网启动失败");
         vTaskDelete(NULL);return;
     }
+    online_targets_t targets={0};
+    bool targets_loaded=online_targets_load(&targets);
+    uint8_t mask=targets_loaded?online_targets_enabled_mask(&targets):(1u<<ONLINE_TARGET_DSH);
+    atomic_store(&enabled_targets_mask,mask);
+    bool sec_ok=(mask & ~1u)!=0;
+    atomic_store(&secondary_available,sec_ok);
+    if(link_on && sec_ok)initial_target=resolve_linked_target(initial_theme);
+    online_config_t resolved={0};online_target_t effective=ONLINE_TARGET_DSH;
+    if(!online_targets_resolve(&config,&targets,initial_target,&resolved,&effective)) {
+        memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));memset(&config,0,sizeof(config));
+        state(ONLINE_ERROR,"连接配置无效");vTaskDelete(NULL);return;
+    }
+    atomic_store(&selected_target,effective);
+    atomic_store(&active_target,effective);
     /* Reserve the largest application allocation before Wi-Fi/TLS fragments
      * the heap. TLS itself uses fixed lifetime buffers for this application. */
     frame=malloc(FRAME_MAX);
-    if(!frame){state(ONLINE_ERROR,"内存不足，无法启动");vTaskDelete(NULL);return;}
+    if(!frame){memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));memset(&config,0,sizeof(config));state(ONLINE_ERROR,"内存不足，无法启动");vTaskDelete(NULL);return;}
     state(ONLINE_CONNECTING,"正在连接 Wi-Fi");
-    portENTER_CRITICAL(&state_lock);
-    status.configured=true;status.token_set=config.token[0]!=0;
-    snprintf(status.ssid,sizeof(status.ssid),"%s",config.ssid);
-    const char *host=strstr(config.url,"://");host=host?host+3:config.url;
-    size_t host_len=strcspn(host,"/");if(host_len>=sizeof(status.host))host_len=sizeof(status.host)-1;
-    memcpy(status.host,host,host_len);status.host[host_len]=0;
-    portEXIT_CRITICAL(&state_lock);
+    update_status_host(&resolved,effective);
     esp_netif_create_default_wifi_sta();wifi_init_config_t init=WIFI_INIT_CONFIG_DEFAULT();
     wifi_config_t wifi={0};memcpy(wifi.sta.ssid,config.ssid,strlen(config.ssid));memcpy(wifi.sta.password,config.password,strlen(config.password));
     if(esp_event_handler_register(WIFI_EVENT,ESP_EVENT_ANY_ID,wifi_event,NULL)!=ESP_OK ||
        esp_event_handler_register(IP_EVENT,IP_EVENT_STA_GOT_IP,wifi_event,NULL)!=ESP_OK || esp_wifi_init(&init)!=ESP_OK ||
        esp_wifi_set_storage(WIFI_STORAGE_RAM)!=ESP_OK || esp_wifi_set_mode(WIFI_MODE_STA)!=ESP_OK ||
        esp_wifi_set_config(WIFI_IF_STA,&wifi)!=ESP_OK || esp_wifi_start()!=ESP_OK) {
+        memset(wifi.sta.password,0,sizeof(wifi.sta.password));memset(&config,0,sizeof(config));memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));
         state(ONLINE_ERROR,"Wi-Fi 初始化失败");vTaskDelete(NULL);return;
     }
     /* Voice streaming needs prompt uplink delivery after opening the microphone. */
@@ -882,13 +1075,10 @@ static void network_task(void *arg) {
     /* Start only after DHCP, so offline time does not exhaust SNTP retries. */
     esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
     static const char *const time_sources[]={"ntp.aliyun.com","ntp1.aliyun.com","pool.ntp.org"};
-    char headers[240]={0};
-    if(config.token[0])snprintf(headers,sizeof(headers),"Authorization: Bearer %s\r\n",config.token);
-    esp_websocket_client_config_t ws={.uri=config.url,.headers=config.token[0]?headers:NULL,.buffer_size=2048,.task_stack=6144,
-        .keep_alive_enable=true,.keep_alive_idle=10,.keep_alive_interval=5,.keep_alive_count=3,
-        .ping_interval_sec=10,.pingpong_timeout_sec=120,.network_timeout_ms=8000,.reconnect_timeout_ms=5000,.enable_close_reconnect=true,.crt_bundle_attach=esp_crt_bundle_attach};
-    gateway_socket=esp_websocket_client_init(&ws);memset(headers,0,sizeof(headers));memset(config.token,0,sizeof(config.token));
-    if(!gateway_socket || esp_websocket_register_events(gateway_socket,WEBSOCKET_EVENT_ANY,websocket_event,NULL)!=ESP_OK) {
+    bool socket_ok=init_gateway_socket(&resolved);
+    bool need_sntp=!strncmp(resolved.url,"wss://",6);
+    memset(&targets,0,sizeof(targets));memset(&resolved,0,sizeof(resolved));memset(config.token,0,sizeof(config.token));
+    if(!socket_ok) {
         state(ONLINE_ERROR,"后端连接初始化失败");vTaskDelete(NULL);return;
     }
     // Publish only after every early-delete path: notifications must never
@@ -915,7 +1105,7 @@ static void network_task(void *arg) {
         if(!started) {
             bool was_waiting=time_wait.active;
             online_time_action_t action=online_time_step(&time_wait,has_ip,
-                !strncmp(config.url,"wss://",6) && time(NULL)<1704067200,
+                need_sntp && time(NULL)<1704067200,
                 (uint64_t)(esp_timer_get_time()/1000));
             if(was_waiting && !has_ip)esp_sntp_stop();
             if(action==ONLINE_TIME_START || action==ONLINE_TIME_RETRY) {
@@ -934,7 +1124,22 @@ static void network_task(void *arg) {
             state(ONLINE_CONNECTING,time_wait.timed_out?"校时超时，正在重试":"正在同步时间");
             vTaskDelay(pdMS_TO_TICKS(100));continue;
         }
-        if(!started){state(ONLINE_CONNECTING,"正在连接后端");esp_websocket_client_start(gateway_socket);started=true;}
+        if(!started) {
+            online_target_t init_t=online_target_normalize(atomic_load(&active_target));
+            char connecting[48];
+            snprintf(connecting,sizeof(connecting),"正在连接 %s",online_target_name(init_t));
+            state(ONLINE_CONNECTING,connecting);
+            esp_websocket_client_start(gateway_socket);started=true;
+        }
+        if(atomic_load(&target_switch_pending)) {
+            int64_t due=0;
+            portENTER_CRITICAL(&state_lock);due=target_switch_due_us;portEXIT_CRITICAL(&state_lock);
+            if(esp_timer_get_time()>=due) {
+                atomic_store(&target_switch_pending,false);
+                perform_target_switch(&input);
+                continue;
+            }
+        }
         if(!atomic_load(&fault) && atomic_load(&connected) && atomic_exchange(&hello_pending,false)) {send_hello();input.synced=false;}
         if(atomic_exchange(&fault,false)) {
             esp_websocket_client_stop(gateway_socket);atomic_store(&connected,false);vTaskDelay(pdMS_TO_TICKS(1000));

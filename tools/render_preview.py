@@ -8,12 +8,13 @@ for path in root.glob('*.ppm'):
     with Image.open(path) as frame:
         frame.save(path.with_suffix('.png'))
 
-states = ('whale-ready', 'whale-maid-ready', 'claude-ready', 'chatgpt-ready',
-          'whale-blink', 'whale-maid-listening', 'chatgpt-settings', 'whale-setup')
-sheet = Image.new('RGB', (1040, 760), '#f0f3f2')
+states = ('whale-ready', 'whale-maid-ready', 'claude-ready', 'chatgpt-ready', 'hakimi-ready',
+          'whale-blink', 'whale-maid-listening', 'chatgpt-settings', 'hakimi-settings', 'whale-setup')
+columns = 5
+sheet = Image.new('RGB', (260 * columns, 760), '#f0f3f2')
 draw = ImageDraw.Draw(sheet)
 for index, name in enumerate(states):
-    x, y = 16 + (index % 4) * 260, 16 + (index // 4) * 372
+    x, y = 16 + (index % columns) * 260, 16 + (index // columns) * 372
     draw.text((x, y), name, fill='#173e3a')
     with Image.open(root / f'{name}.png') as frame:
         sheet.paste(frame, (x, y + 24))

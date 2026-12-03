@@ -35,6 +35,20 @@
   input[type=checkbox] { display:inline-block; width:18px; min-height:18px; height:18px; margin:0 8px 0 0; vertical-align:middle; accent-color:var(--accent) }
   #keepRow { margin:0 0 20px; padding:12px 14px; background:var(--raised); border-radius:var(--radius) }
   #savedWifi { margin-left:26px; overflow-wrap:anywhere }
+  .secondary-section { margin-top:28px; padding-top:24px; border-top:1px solid var(--border) }
+  .check-line { display:flex; align-items:center; gap:4px; margin-top:14px; font-size:14px; font-weight:600; cursor:pointer }
+  .sub-panel { margin-top:14px; padding:14px 16px; background:var(--raised); border-radius:var(--radius) }
+  .sub-panel > label:first-child,.sub-panel > .check-line:first-child { margin-top:0 }
+  .theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 14px; margin-top:12px }
+  .theme-grid label { margin:0; font-weight:500; display:flex; align-items:center }
+  .target-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+  .target-card { padding:14px 16px; background:var(--raised); border:1px solid var(--border); border-radius:var(--radius) }
+  .target-card h3 { margin:0 0 6px; font-size:15px; font-weight:650 }
+  .target-card .check-line:first-of-type { margin-top:6px }
+  .map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 16px; margin-top:12px }
+  .map-grid label { margin:0; font-size:13px; font-weight:600 }
+  .map-grid select { min-height:38px; font-size:14px; padding:6px 10px }
+  @media(max-width:760px) { .target-grid,.map-grid { grid-template-columns:1fr } }
   button { min-height:44px; padding:10px 16px; border:0; cursor:pointer; font-weight:600; transition:background .15s,color .15s }
   button:active:not(:disabled) { transform:translateY(1px) }
   button:disabled { background:var(--disabled); color:var(--muted); cursor:not-allowed }
@@ -97,7 +111,7 @@
   </div>
   <small>最多记住 3 组配置，可在设备「连接设置」中切换。</small>
   </fieldset>
-  <fieldset><legend>电脑连接</legend>
+  <fieldset><legend>电脑连接（DSH）</legend>
   <label for="ip" class="first-label">电脑 IP</label>
   <input name="ip" id="ip" inputmode="decimal" placeholder="例如 192.168.1.10" maxlength="15" required>
   <small>使用电脑连接器显示的地址。</small>
@@ -111,6 +125,82 @@
   </details>
   </fieldset>
   </div>
+  <fieldset class="secondary-section"><legend>多软件无线麦（可选，与 DSH 同时开启）</legend>
+    <small style="margin-top:0;margin-bottom:14px">开启后可在设备首页双击确定键、或在「连接设置」第 1 行免重启秒切软件。</small>
+    <div class="target-grid">
+      <div class="target-card">
+        <h3>Antigravity</h3>
+        <label class="check-line"><input type="checkbox" id="agEnabled">启用连接</label>
+        <div id="agFields" hidden>
+          <label class="check-line"><input type="checkbox" id="agFollowIp" checked>沿用 DSH 电脑 IP</label>
+          <div id="agIpRow" hidden>
+            <label for="agIp">电脑 IP</label>
+            <input id="agIp" inputmode="decimal" placeholder="192.168.1.10" maxlength="15" disabled>
+          </div>
+          <label for="agPort">端口</label>
+          <input id="agPort" type="number" min="1" max="65535" value="3102" disabled>
+          <label class="check-line"><input type="checkbox" id="agFollowToken" checked>沿用 DSH 配对码</label>
+          <div id="agTokenRow" hidden>
+            <label for="agToken">4 位配对码</label>
+            <input id="agToken" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" placeholder="1234" autocomplete="off" disabled>
+            <small id="agTokenHint">留空沿用已保存配对码。</small>
+          </div>
+        </div>
+      </div>
+      <div class="target-card">
+        <h3>Claude 桌面端</h3>
+        <label class="check-line"><input type="checkbox" id="clEnabled">启用连接</label>
+        <div id="clFields" hidden>
+          <label class="check-line"><input type="checkbox" id="clFollowIp" checked>沿用 DSH 电脑 IP</label>
+          <div id="clIpRow" hidden>
+            <label for="clIp">电脑 IP</label>
+            <input id="clIp" inputmode="decimal" placeholder="192.168.1.10" maxlength="15" disabled>
+          </div>
+          <label for="clPort">端口</label>
+          <input id="clPort" type="number" min="1" max="65535" value="3103" disabled>
+          <label class="check-line"><input type="checkbox" id="clFollowToken" checked>沿用 DSH 配对码</label>
+          <div id="clTokenRow" hidden>
+            <label for="clToken">4 位配对码</label>
+            <input id="clToken" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" placeholder="1234" autocomplete="off" disabled>
+            <small id="clTokenHint">留空沿用已保存配对码。</small>
+          </div>
+        </div>
+      </div>
+      <div class="target-card">
+        <h3>Codex / ChatGPT</h3>
+        <label class="check-line"><input type="checkbox" id="cxEnabled">启用连接</label>
+        <div id="cxFields" hidden>
+          <label class="check-line"><input type="checkbox" id="cxFollowIp" checked>沿用 DSH 电脑 IP</label>
+          <div id="cxIpRow" hidden>
+            <label for="cxIp">电脑 IP</label>
+            <input id="cxIp" inputmode="decimal" placeholder="192.168.1.10" maxlength="15" disabled>
+          </div>
+          <label for="cxPort">端口</label>
+          <input id="cxPort" type="number" min="1" max="65535" value="3104" disabled>
+          <label class="check-line"><input type="checkbox" id="cxFollowToken" checked>沿用 DSH 配对码</label>
+          <div id="cxTokenRow" hidden>
+            <label for="cxToken">4 位配对码</label>
+            <input id="cxToken" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" placeholder="1234" autocomplete="off" disabled>
+            <small id="cxTokenHint">留空沿用已保存配对码。</small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="themeLinkWrap" class="sub-panel" hidden>
+      <label class="check-line"><input type="checkbox" id="themeLink">切换形象时自动切换软件</label>
+      <div id="themeLinkFields" hidden>
+        <small>未修改的形象默认连 DSH；也可随时在设备「系统设置 → 形象联动」里开关。</small>
+        <div class="map-grid">
+          <label>大肥鱼<select id="themeTarget0"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+          <label>鲸鱼娘<select id="themeTarget2"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+          <label>Claude<select id="themeTarget3"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+          <label>ChatGPT<select id="themeTarget5"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+          <label>哈基米<select id="themeTarget6"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+          <label>仅背景<select id="themeTarget4"><option value="0">DSH（默认）</option><option value="1">Antigravity</option><option value="2">Claude</option><option value="3">Codex</option></select></label>
+        </div>
+      </div>
+    </div>
+  </fieldset>
   <div class="submit-area">
     <button id="save" disabled>保存并连接</button>
     <p class="after-save" id="afterSave">设备将重启连接，手机可退出当前热点。</p>
@@ -126,7 +216,33 @@
 <script>
   const f=document.getElementById('f'),wifi=document.getElementById('wifi'),manual=document.getElementById('manual'),keep=document.getElementById('keep'),s=document.getElementById('s'),save=document.getElementById('save')
   const refresh=document.getElementById('refresh'),scanHint=document.getElementById('scanHint')
+  const themeLink=document.getElementById('themeLink'),themeLinkWrap=document.getElementById('themeLinkWrap'),themeLinkFields=document.getElementById('themeLinkFields')
+  const themeIds=[0,2,3,5,6,4]
+  const targetDefs=[{key:'antigravity',p:'ag',port:3102},{key:'claude',p:'cl',port:3103},{key:'codex',p:'cx',port:3104}]
+  targetDefs.forEach(d=>{
+    d.enabled=document.getElementById(d.p+'Enabled');d.fields=document.getElementById(d.p+'Fields')
+    d.followIp=document.getElementById(d.p+'FollowIp');d.ipRow=document.getElementById(d.p+'IpRow');d.ip=document.getElementById(d.p+'Ip')
+    d.portEl=document.getElementById(d.p+'Port');d.followToken=document.getElementById(d.p+'FollowToken')
+    d.tokenRow=document.getElementById(d.p+'TokenRow');d.token=document.getElementById(d.p+'Token');d.tokenHint=document.getElementById(d.p+'TokenHint')
+    d.tokenSaved=false
+    d.enabled.onchange=syncTargets;d.followIp.onchange=syncTargets;d.followToken.onchange=syncTargets
+  })
   let networks=[],nonce='',scanning=false,saving=false
+  function syncTargets(){
+    let anyOn=false
+    targetDefs.forEach(d=>{
+      const on=d.enabled.checked,customIp=on&&!d.followIp.checked,customTok=on&&!d.followToken.checked
+      if(on)anyOn=true
+      d.fields.hidden=!on;d.portEl.disabled=!on;d.portEl.required=on
+      d.ipRow.hidden=!customIp;d.ip.disabled=!customIp;d.ip.required=customIp
+      d.tokenRow.hidden=!customTok;d.token.disabled=!customTok;d.token.required=customTok&&!d.tokenSaved
+      d.tokenHint.hidden=!d.tokenSaved
+    })
+    themeLinkWrap.hidden=!anyOn
+    themeLinkFields.hidden=!(anyOn&&themeLink.checked)
+  }
+  themeLink.onchange=syncTargets
+  syncTargets()
   function buttons(){save.disabled=!nonce||scanning||saving;refresh.disabled=!nonce||scanning||saving}
   function manualNetwork(){const yes=wifi.value==='manual';document.getElementById('manualRow').hidden=!yes;manual.disabled=keep.checked||!yes;manual.required=!keep.checked&&yes}
   wifi.onchange=manualNetwork
@@ -161,12 +277,34 @@
   fetch('/current',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
     nonce=data.nonce;buttons();s.textContent=''
     if(data.configured){document.getElementById('keepRow').hidden=false;document.getElementById('savedWifi').textContent=data.ssid;keep.checked=true;keep.onchange();f.elements.ip.value=data.ip||'';f.elements.port.value=data.port||3101}
+    const srcTargets=data.targets||(data.antigravity?{antigravity:data.antigravity}:null)
+    if(srcTargets){
+      targetDefs.forEach(d=>{
+        const cfg=srcTargets[d.key];if(!cfg)return
+        d.enabled.checked=Boolean(cfg.enabled)
+        d.followIp.checked=cfg.followIp!==false
+        d.ip.value=cfg.ip||''
+        d.portEl.value=cfg.port||d.port
+        d.followToken.checked=cfg.followToken!==false
+        d.tokenSaved=Boolean(cfg.tokenSet)
+      })
+    }
+    themeLink.checked=Boolean(data.themeLink)
+    const map=Number(data.themeMap||0)
+    themeIds.forEach(id=>{document.getElementById('themeTarget'+id).value=String((map>>>(id*2))&3)})
+    syncTargets()
   }).catch(()=>{s.textContent='配置读取失败，请重新打开此页。'})
   f.onsubmit=async e=>{
     e.preventDefault();if(!nonce||scanning||saving)return;saving=true;buttons()
     const data=Object.fromEntries(new FormData(f));data.keepWifi=keep.checked
     if(!keep.checked)data.ssid=wifi.value==='manual'?manual.value:networks[Number(wifi.value)].ssid
     data.ip=data.ip.trim();data.port=Number(data.port)
+    data.targets={}
+    targetDefs.forEach(d=>{
+      data.targets[d.key]={enabled:d.enabled.checked,followIp:d.followIp.checked,ip:d.ip.value.trim(),port:Number(d.portEl.value||d.port),followToken:d.followToken.checked,token:d.token.value.trim()}
+    })
+    data.themeLink=themeLink.checked
+    data.themeMap=themeIds.reduce((m,id)=>((m|((Number(document.getElementById('themeTarget'+id).value||0)&3)<<(id*2)))>>>0),0)
     try{const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Nonce':nonce},body:JSON.stringify(data)});s.textContent=await r.text();document.getElementById('afterSave').hidden=r.ok;if(!r.ok){saving=false;buttons()}}
     catch{s.textContent='连接已断开，请查看设备是否重启；未重启时重新连接热点再试。';saving=false;buttons()}
   }

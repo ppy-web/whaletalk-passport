@@ -13,7 +13,7 @@ static int charging_value=-1;
 static unsigned toggles,cancels,volumes,setups,themes;
 static unsigned ptt_presses,ptt_starts,ptt_releases;
 static unsigned idle_changes,brightness_changes;
-static unsigned network_switches,network_deletions;
+static unsigned network_switches,network_deletions,target_toggles,theme_link_toggles;
 static char selected_network[33],deleted_network[33];
 static bool standby;
 static unsigned standby_entries,wake_requests;
@@ -39,6 +39,8 @@ void online_volume(void){fixture.volume=online_volume_next(fixture.volume);volum
 void online_setup(void){setups++;}
 void online_select_profile(const char *ssid){network_switches++;snprintf(selected_network,sizeof(selected_network),"%s",ssid);}
 void online_delete_profile(const char *ssid){network_deletions++;snprintf(deleted_network,sizeof(deleted_network),"%s",ssid);}
+void online_toggle_target(void){target_toggles++;if(fixture.secondary_configured)fixture.target=online_target_next_enabled(fixture.target,fixture.enabled_targets_mask?fixture.enabled_targets_mask:0x0Fu);}
+void online_toggle_theme_link(void){theme_link_toggles++;fixture.theme_link=!fixture.theme_link;}
 void online_cycle_theme(void){fixture.theme=online_theme_next(fixture.theme);themes++;}
 void online_cycle_idle(void){fixture.idle=online_idle_next(fixture.idle);idle_changes++;}
 void online_cycle_brightness(void){fixture.brightness=online_brightness_next(fixture.brightness);brightness_changes++;}
@@ -124,11 +126,13 @@ static void snap(const char *name){
 static const char *const theme_names[ONLINE_THEME_COUNT]={
     [ONLINE_THEME_WHALE]="whale",
     [ONLINE_THEME_WHALE_MAID]="whale-maid",[ONLINE_THEME_CLAUDE]="claude",
-    [ONLINE_THEME_CHATGPT]="chatgpt",[ONLINE_THEME_BACKGROUND_ONLY]="background-only",
+    [ONLINE_THEME_CHATGPT]="chatgpt",[ONLINE_THEME_HAKIMI]="hakimi",
+    [ONLINE_THEME_BACKGROUND_ONLY]="background-only",
 };
 static void check_foreground_decoding(void) {
     const lv_image_dsc_t *images[]={&home_foreground_top,&home_foreground_bottom,
-        &claude_foreground_top,&claude_foreground_bottom,&chatgpt_foreground_top,&chatgpt_foreground_bottom};
+        &claude_foreground_top,&claude_foreground_bottom,&chatgpt_foreground_top,&chatgpt_foreground_bottom,
+        &hakimi_foreground_top,&hakimi_foreground_bottom};
     for(unsigned i=0;i<sizeof(images)/sizeof(*images);i++) {
         lv_image_decoder_dsc_t decoder;
         assert(lv_image_decoder_open(&decoder,images[i],NULL)==LV_RESULT_OK);
@@ -259,7 +263,7 @@ int main(void) {
     const char *names[]={"setup","connecting","ready","listening","thinking","speaking","error"};
     uint32_t idle_hashes[ONLINE_THEME_COUNT]={0};
     const online_theme_t available_themes[]={ONLINE_THEME_WHALE,ONLINE_THEME_WHALE_MAID,
-        ONLINE_THEME_CLAUDE,ONLINE_THEME_CHATGPT,ONLINE_THEME_BACKGROUND_ONLY};
+        ONLINE_THEME_CLAUDE,ONLINE_THEME_CHATGPT,ONLINE_THEME_HAKIMI,ONLINE_THEME_BACKGROUND_ONLY};
     for(unsigned t=0;t<sizeof(available_themes)/sizeof(available_themes[0]);t++) {
         unsigned theme=available_themes[t];
         fixture.theme=online_theme_normalize(theme);
@@ -272,9 +276,11 @@ int main(void) {
             clock_us=i==ONLINE_THINKING?2400000:2200000;
             snprintf(fixture.message,sizeof(fixture.message),"%s",messages[i]);refresh(NULL);
             assert(lv_image_get_src(home_foreground_top_obj)==(theme==ONLINE_THEME_CLAUDE?&claude_foreground_top:
-                theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_top:&home_foreground_top));
+                theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_top:
+                theme==ONLINE_THEME_HAKIMI?&hakimi_foreground_top:&home_foreground_top));
             assert(lv_image_get_src(home_foreground_bottom_obj)==(theme==ONLINE_THEME_CLAUDE?&claude_foreground_bottom:
-                theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_bottom:&home_foreground_bottom));
+                theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_bottom:
+                theme==ONLINE_THEME_HAKIMI?&hakimi_foreground_bottom:&home_foreground_bottom));
             char name[48];snprintf(name,sizeof(name),"%s-%s",theme_names[theme],names[i]);snap(name);
             assert(lv_obj_has_flag(portrait_layer,LV_OBJ_FLAG_HIDDEN)==(i==ONLINE_SETUP || !portrait));
             if(portrait && i>=ONLINE_READY) {
@@ -385,6 +391,7 @@ int main(void) {
     fixture.theme=ONLINE_THEME_WHALE_MAID;refresh(NULL);snap("whale-maid-night");
     fixture.theme=ONLINE_THEME_CLAUDE;refresh(NULL);snap("claude-night");
     fixture.theme=ONLINE_THEME_CHATGPT;refresh(NULL);snap("chatgpt-night");
+    fixture.theme=ONLINE_THEME_HAKIMI;refresh(NULL);snap("hakimi-night");
     fixture.theme=ONLINE_THEME_WHALE;
     fixture.custom_background=true;fixture.background=ONLINE_BACKGROUND_CUSTOM;
     const uint8_t bg_header[]={'W','T','B','G',1,96,128,16};memcpy(custom_data,bg_header,sizeof(bg_header));
@@ -398,6 +405,7 @@ int main(void) {
     fixture.theme=ONLINE_THEME_WHALE_MAID;refresh(NULL);snap("whale-maid-custom-dark");
     fixture.theme=ONLINE_THEME_CLAUDE;refresh(NULL);snap("claude-custom-dark");
     fixture.theme=ONLINE_THEME_CHATGPT;refresh(NULL);snap("chatgpt-custom-dark");
+    fixture.theme=ONLINE_THEME_HAKIMI;refresh(NULL);snap("hakimi-custom-dark");
     fixture.theme=ONLINE_THEME_WHALE;refresh(NULL);
     fixture.phase=ONLINE_ERROR;strcpy(fixture.message,"请在 DSH 刷新预设");refresh(NULL);snap("custom-dark-preset-error");
     fixture.phase=ONLINE_THINKING;custom_data[8]=0xff;custom_data[9]=0xcf;custom_data[10]=0x1f;custom_data[11]=0xf7;
@@ -425,6 +433,7 @@ int main(void) {
     assert(lv_obj_is_visible(background_image));
     assert(lv_image_get_src(background_image)==online_background_image(custom_data));
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);assert(menu.selected==ONLINE_DISPLAY_BACKGROUND);
     snap("custom-settings-offline");
     online_ui_key(BSP_BTN_OK,BSP_BTN_LONG);refresh(NULL);assert(menu.page==ONLINE_HOME);
@@ -501,6 +510,15 @@ int main(void) {
     check();assert(!lv_anim_get(title,NULL));
     online_ui_key(BSP_BTN_OK,BSP_BTN_PRESS);assert(!toggles);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(toggles==1);
+    fixture.secondary_configured=true;fixture.enabled_targets_mask=0x0Fu;fixture.target=ONLINE_TARGET_DSH;
+    online_ui_key(BSP_BTN_OK,BSP_BTN_DOUBLE);refresh(NULL);
+    assert(target_toggles==1 && fixture.target==ONLINE_TARGET_ANTIGRAVITY);
+    online_ui_key(BSP_BTN_OK,BSP_BTN_DOUBLE);refresh(NULL);
+    assert(target_toggles==2 && fixture.target==ONLINE_TARGET_CLAUDE);
+    online_ui_key(BSP_BTN_OK,BSP_BTN_DOUBLE);refresh(NULL);
+    assert(target_toggles==3 && fixture.target==ONLINE_TARGET_CODEX);
+    online_ui_key(BSP_BTN_OK,BSP_BTN_DOUBLE);refresh(NULL);
+    assert(target_toggles==4 && fixture.target==ONLINE_TARGET_DSH);
     online_ui_key(BSP_BTN_UP,BSP_BTN_CLICK);refresh(NULL);assert(volumes==1);
     online_ui_key(BSP_BTN_UP,BSP_BTN_PRESS);
     online_ui_key(BSP_BTN_UP,BSP_BTN_LONG);refresh(NULL);assert(!fixture.overlay);
@@ -539,6 +557,14 @@ int main(void) {
     fixture.configured=true;fixture.has_ip=true;fixture.token_set=true;
     strcpy(fixture.ssid,"Home Wi-Fi");strcpy(fixture.host,"192.168.1.10:3101");
     refresh(NULL);snap("status-configured");
+    fixture.target=ONLINE_TARGET_ANTIGRAVITY;fixture.secondary_configured=true;
+    strcpy(fixture.host,"192.168.1.10:3102");
+    refresh(NULL);snap("status-antigravity");
+    fixture.target=ONLINE_TARGET_CLAUDE;strcpy(fixture.host,"192.168.1.10:3103");
+    refresh(NULL);snap("status-claude");
+    fixture.target=ONLINE_TARGET_CODEX;strcpy(fixture.host,"192.168.1.10:3104");
+    refresh(NULL);snap("status-codex");
+    fixture.target=ONLINE_TARGET_DSH;strcpy(fixture.host,"192.168.1.10:3101");refresh(NULL);
     assert(!strcmp(lv_label_get_text(status_value[1]),fixture.ssid));
     assert(!strcmp(lv_label_get_text(status_value[2]),fixture.host));
     strcpy(fixture.ssid,"12345678901234567890123456789012");refresh(NULL);snap("status-long-ssid");
@@ -549,15 +575,15 @@ int main(void) {
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(menu.page==ONLINE_DISPLAY);
     assert(fixture.theme==ONLINE_THEME_WHALE && fixture.phase==ONLINE_READY && !fixture.mic);
     const online_theme_t choices[]={ONLINE_THEME_WHALE_MAID,ONLINE_THEME_CLAUDE,
-        ONLINE_THEME_CHATGPT,ONLINE_THEME_BACKGROUND_ONLY,ONLINE_THEME_WHALE};
-    const char *labels[]={"鲸鱼娘","Claude","ChatGPT","仅背景","大肥鱼"};
+        ONLINE_THEME_CHATGPT,ONLINE_THEME_HAKIMI,ONLINE_THEME_BACKGROUND_ONLY,ONLINE_THEME_WHALE};
+    const char *labels[]={"鲸鱼娘","Claude","ChatGPT","哈基米","仅背景","大肥鱼"};
     online_background_t background_before_switch=fixture.background;
     for(unsigned i=0;i<sizeof(choices)/sizeof(choices[0]);i++) {
         online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
         assert(themes==i+1 && fixture.theme==choices[i]);
         assert(fixture.background==background_before_switch);
         assert(strstr(lv_label_get_text(lv_obj_get_child(settings_choices[ONLINE_DISPLAY_THEME],0)),labels[i]));
-        if(choices[i]==ONLINE_THEME_CLAUDE || choices[i]==ONLINE_THEME_WHALE_MAID || choices[i]==ONLINE_THEME_CHATGPT) {
+        if(choices[i]!=ONLINE_THEME_WHALE && choices[i]!=ONLINE_THEME_BACKGROUND_ONLY) {
             char name[48];snprintf(name,sizeof(name),"%s-settings",theme_names[choices[i]]);snap(name);
         }
         /* Keep the idle expression across a real settings/home round trip. */
@@ -573,6 +599,12 @@ int main(void) {
     fixture.configured=true;fixture.token_set=true;strcpy(fixture.ssid,"Home Wi-Fi");strcpy(fixture.host,"192.168.1.10:3101");
     refresh(NULL);snap("settings");
     strcpy(fixture.ssid,"12345678901234567890123456789012");refresh(NULL);check();
+    online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
+    assert(menu.selected==ONLINE_DISPLAY_THEME_LINK);
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(theme_link_toggles==1 && fixture.theme_link);snap("settings-theme-link-on");
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(theme_link_toggles==2 && !fixture.theme_link);
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(fixture.background==ONLINE_BACKGROUND_NIGHT);
     const online_background_t seasons[]={ONLINE_BACKGROUND_SPRING,ONLINE_BACKGROUND_SUMMER,
@@ -590,6 +622,7 @@ int main(void) {
         for(unsigned n=0;n<i;n++)assert(season_hashes[i]!=season_hashes[n]);
         online_ui_key(BSP_BTN_OK,BSP_BTN_LONG);refresh(NULL);
         online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+        online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
         online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
         assert(menu.page==ONLINE_DISPLAY && menu.selected==ONLINE_DISPLAY_BACKGROUND);
     }
@@ -741,6 +774,7 @@ int main(void) {
     online_ui_key(BSP_BTN_OK,BSP_BTN_PRESS);online_ui_key(BSP_BTN_OK,BSP_BTN_RELEASE);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(menu.page==ONLINE_CONNECTION);
     snap("networks-empty");
+    online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
     assert(menu.page==ONLINE_HOME && !setups); /* Already in provisioning, return to QR. */
     unsigned before_resume_mic=toggles;
@@ -757,6 +791,19 @@ int main(void) {
     strcpy(fixture.profile_ssids[2],"Phone");strcpy(fixture.profile_ssids[3],"Guest");
     strcpy(fixture.profile_ssids[4],"Travel");strcpy(fixture.profile_ssids[5],"12345678901234567890123456789012");
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);snap("networks");
+    unsigned before_target_toggles=target_toggles;
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(target_toggles==before_target_toggles+1 && fixture.target==ONLINE_TARGET_ANTIGRAVITY);
+    snap("networks-antigravity");
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(target_toggles==before_target_toggles+2 && fixture.target==ONLINE_TARGET_CLAUDE);
+    snap("networks-claude");
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(target_toggles==before_target_toggles+3 && fixture.target==ONLINE_TARGET_CODEX);
+    snap("networks-codex");
+    online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    assert(target_toggles==before_target_toggles+4 && fixture.target==ONLINE_TARGET_DSH);
+    online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(!network_switches);
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(network_switches==1 && !strcmp(selected_network,"Office"));
@@ -767,11 +814,11 @@ int main(void) {
     assert(network_switches==2 && !strcmp(selected_network,fixture.profile_ssids[5]));
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_PRESS);
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_LONG);refresh(NULL);
-    assert(network_deletions==1 && !strcmp(deleted_network,fixture.profile_ssids[5]) && menu.selected==5);
+    assert(network_deletions==1 && !strcmp(deleted_network,fixture.profile_ssids[5]) && menu.selected==6);
     fixture.profile_count--;
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_RELEASE);
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
-    assert(menu.selected==fixture.profile_count && network_deletions==1);
+    assert(menu.selected==fixture.profile_count+1 && network_deletions==1);
     snap("networks-reconfigure");
     online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(menu.page==ONLINE_SETTINGS);
@@ -788,9 +835,11 @@ int main(void) {
     online_ui_key(BSP_BTN_OK,BSP_BTN_LONG);refresh(NULL);
     online_ui_key(BSP_BTN_UP,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
+    online_ui_key(BSP_BTN_DOWN,BSP_BTN_CLICK);refresh(NULL);
     snap("networks-resume");
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);
     assert(network_switches==4 && !strcmp(selected_network,"Home"));
+    online_ui_key(BSP_BTN_UP,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_UP,BSP_BTN_CLICK);refresh(NULL);
     online_ui_key(BSP_BTN_OK,BSP_BTN_CLICK);refresh(NULL);assert(menu.page==ONLINE_SETTINGS);
     online_ui_key(BSP_BTN_UP,BSP_BTN_CLICK);refresh(NULL);assert(menu.selected==ONLINE_MENU_HOME);

@@ -10,7 +10,7 @@ required. The computer must keep DSH running.
 ## Hardware and interface
 
 ESP32-C3, 8 MB Flash, no PSRAM, 240×320 screen, ES8311 audio and three buttons.
-The app uses the official BSP and adapts Qwen Voice Bean's conversation flow. Its on-device name is 鲸语. It defaults to Big Fat Fish (大肥鱼). Whale Girl (鲸鱼娘), Claude, and the silver-haired ChatGPT dragon girl are also available. A Background Only option hides the character and displays the selected background, including custom uploads. All options share setup,
+The app uses the official BSP and adapts Qwen Voice Bean's conversation flow. Its on-device name is 鲸语. It defaults to Big Fat Fish (大肥鱼). Whale Girl (鲸鱼娘), Claude, the silver-haired ChatGPT dragon girl, and Hakimi (哈基米) are also available. A Background Only option hides the character and displays the selected background, including custom uploads. All options share setup,
 connection, ready, listening, thinking, speaking, error and settings screens.
 Main labels and home status use 16px fonts and the provisioning address uses 20px. Chinese labels use compiled font subsets; arbitrary
 model-response transcripts are not displayed.
@@ -23,9 +23,9 @@ uses three bars for its measured charge, turns green at 100% or red at 15% or be
 unknown. A bolt indicates connection to a USB data host as a proxy for external
 power; a wall charger or power bank may not be detected. Normal listening, thinking and speech use a waveform, three dots
 and a speaker at the top center; detailed progress and errors take priority. A translucent
-foreground frames the screen, with warm flowers for Claude, silver-lilac dragon-wing
-ornaments for ChatGPT, and an ocean design for the other views. It follows the selected character automatically;
-settings reuse the selected background
+foreground frames the screen with warm flowers for Claude, silver-lilac dragon-wing
+ornaments for ChatGPT, blue-violet star ribbons for Hakimi, and waves for the ocean themes.
+Settings reuse the selected background
 under a light tint for readability. At the bottom, the volume and microphone
 icons show their current states: a slash means the microphone is off and a crossed
 speaker means muted. Five volume bars represent 25, 50, 75, 90 and 100%, with
@@ -79,7 +79,7 @@ and reconnect with the saved network. First-time setup remains on the QR screen 
 Older single-profile and three-profile records remain readable. The device writes the new format
 after a save, a switch to a different profile, or a deletion.
 
-Big Fat Fish holds a finger to her chin while thinking. Whale Girl, Claude, and ChatGPT cycle
+Big Fat Fish holds a finger to her chin while thinking. The other characters cycle
 through expressions every 3.2 seconds. The bouncing dots indicate processing
 until the reply arrives or DOWN cancels the turn. Response time depends on
 recognition, the model and speech synthesis.
@@ -152,7 +152,7 @@ speaker completion is acknowledged. No automatic voice interruption or acoustic
 echo cancellation is provided. Handle tool approvals in DSH.
 
 Hold OK, open System settings (系统设置), and briefly press OK on Interface (界面)
-to cycle Big Fat Fish → Whale Girl → Claude → ChatGPT → Background Only. Hold OK again to return home. The choice
+to cycle Big Fat Fish → Whale Girl → Claude → ChatGPT → Hakimi → Background Only. Hold OK again to return home. The choice
 survives restart without changing Wi-Fi, pairing or the conversation. Saving is
 deferred during speech/thinking, and a failed save is shown in settings. Each
 portrait has idle, listening, thinking, speaking, blink and error expressions.

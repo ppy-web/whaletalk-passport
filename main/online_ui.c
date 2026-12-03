@@ -24,15 +24,23 @@ LV_FONT_DECLARE(whaletalk_address_20);
 typedef struct {
     const char *label;
     uint32_t base,card,border,focus,accent;
+    const lv_image_dsc_t *foreground_top,*foreground_bottom;
 } theme_style_t;
 static const theme_style_t theme_styles[ONLINE_THEME_COUNT]={
-    [ONLINE_THEME_WHALE]={"界面：大肥鱼",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7},
-    [ONLINE_THEME_WHALE_MAID]={"界面：鲸鱼娘",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7},
-    [ONLINE_THEME_CLAUDE]={"界面：Claude",0xFFF0DF,0xFFF8EE,0xECD1B6,0xFBE4CE,0x925325},
-    [ONLINE_THEME_CHATGPT]={"界面：ChatGPT",0xEEE9FA,0xFAF8FF,0xDCD3ED,0xE9DFF7,0x625084},
-    [ONLINE_THEME_BACKGROUND_ONLY]={"界面：仅背景",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7},
+    [ONLINE_THEME_WHALE]={"界面：大肥鱼",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7,
+        &home_foreground_top,&home_foreground_bottom},
+    [ONLINE_THEME_WHALE_MAID]={"界面：鲸鱼娘",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7,
+        &home_foreground_top,&home_foreground_bottom},
+    [ONLINE_THEME_CLAUDE]={"界面：Claude",0xFFF0DF,0xFFF8EE,0xECD1B6,0xFBE4CE,0x925325,
+        &claude_foreground_top,&claude_foreground_bottom},
+    [ONLINE_THEME_CHATGPT]={"界面：ChatGPT",0xEEE9FA,0xFAF8FF,0xDCD3ED,0xE9DFF7,0x625084,
+        &chatgpt_foreground_top,&chatgpt_foreground_bottom},
+    [ONLINE_THEME_HAKIMI]={"界面：哈基米",0xE8EAFF,0xF8F7FF,0xCDCFF1,0xE7DEFC,0x534486,
+        &hakimi_foreground_top,&hakimi_foreground_bottom},
+    [ONLINE_THEME_BACKGROUND_ONLY]={"界面：仅背景",0xE7F0FF,0xF5FAFF,0xCCDDF0,0xD9EDFF,0x2F6FA7,
+        &home_foreground_top,&home_foreground_bottom},
 };
-enum { SETTINGS_ROWS = ONLINE_PROFILE_LIMIT + 2 };
+enum { SETTINGS_ROWS = ONLINE_PROFILE_LIMIT + 3 };
 _Static_assert(SETTINGS_ROWS>=(int)ONLINE_DISPLAY_COUNT && SETTINGS_ROWS>=(int)ONLINE_SOUND_COUNT &&
                SETTINGS_ROWS>=(int)ONLINE_MENU_COUNT,"Settings list cannot fit its longest page");
 static const struct {
@@ -202,8 +210,8 @@ static void setup_codes(const char *ssid) {
 }
 static void update_status_card(const online_status_t *status) {
     char summary[72];
-    snprintf(summary,sizeof(summary),"Wi-Fi %s · 后端%s",
-        status->has_ip?"已连接":"未连接",status->linked?"已连接":"未连接");
+    snprintf(summary,sizeof(summary),"Wi-Fi%s · %s%s",
+        status->has_ip?"已连":"未连",online_target_short_name(status->target),status->linked?"已连":"未连");
     text_changed(status_value[0],summary);
     text_changed(status_value[1],status->configured?status->ssid:"未配置");
     text_changed(status_value[2],status->configured?status->host:"未配置");
@@ -231,21 +239,29 @@ static void refresh(lv_timer_t *timer) {
                 if(s.phase!=ONLINE_SETUP)online_setup();
                 break;
             case ONLINE_ACTION_THEME: online_cycle_theme();break;
+            case ONLINE_ACTION_THEME_LINK: online_toggle_theme_link();break;
             case ONLINE_ACTION_IDLE: online_cycle_idle();break;
             case ONLINE_ACTION_BACKGROUND: online_cycle_background();break;
             case ONLINE_ACTION_BRIGHTNESS: online_cycle_brightness();break;
             case ONLINE_ACTION_OVERLAY: online_toggle_overlay();break;
             case ONLINE_ACTION_CUE: online_toggle_cues();break;
-            case ONLINE_ACTION_NETWORK: online_select_profile(s.profile_ssids[menu.selected]);break;
+            case ONLINE_ACTION_TARGET: online_toggle_target();break;
+            case ONLINE_ACTION_NETWORK:
+                if(menu.selected>=1 && menu.selected<=s.profile_count)
+                    online_select_profile(s.profile_ssids[menu.selected-1]);
+                break;
             case ONLINE_ACTION_RESUME: online_select_profile(s.profile_ssids[0]);break;
-            case ONLINE_ACTION_NETWORK_DELETE: online_delete_profile(s.profile_ssids[menu.selected]);break;
+            case ONLINE_ACTION_NETWORK_DELETE:
+                if(menu.selected>=1 && menu.selected<=s.profile_count)
+                    online_delete_profile(s.profile_ssids[menu.selected-1]);
+                break;
             default: break;
         }
     }
     if(menu.page!=ONLINE_HOME)online_ptt_abort();
     online_snapshot(&s);
     menu.network_count=s.profile_count;
-    if(menu.page==ONLINE_CONNECTION && menu.selected>menu.network_count+1)menu.selected=menu.network_count+1;
+    if(menu.page==ONLINE_CONNECTION && menu.selected>menu.network_count+2)menu.selected=menu.network_count+2;
     bool was_asleep=atomic_load(&screen_asleep);
     bool asleep=online_screen_step(&screen_idle,now,activity,
         !buttons_available || s.keep_awake || s.ptt_recording || s.phase==ONLINE_SETUP || s.phase==ONLINE_THINKING || s.phase==ONLINE_SPEAKING,
@@ -308,12 +324,10 @@ static void refresh(lv_timer_t *timer) {
         text_changed(title,pages[menu.page]);
     }
     visibility(header,show_overlay && (!home || setup));visibility(title,show_overlay);
-    const lv_image_dsc_t *foreground_top=theme==ONLINE_THEME_CLAUDE?&claude_foreground_top:
-        theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_top:&home_foreground_top;
-    const lv_image_dsc_t *foreground_bottom=theme==ONLINE_THEME_CLAUDE?&claude_foreground_bottom:
-        theme==ONLINE_THEME_CHATGPT?&chatgpt_foreground_bottom:&home_foreground_bottom;
-    if(lv_image_get_src(home_foreground_top_obj)!=foreground_top)lv_image_set_src(home_foreground_top_obj,foreground_top);
-    if(lv_image_get_src(home_foreground_bottom_obj)!=foreground_bottom)lv_image_set_src(home_foreground_bottom_obj,foreground_bottom);
+    if(lv_image_get_src(home_foreground_top_obj)!=style->foreground_top)
+        lv_image_set_src(home_foreground_top_obj,style->foreground_top);
+    if(lv_image_get_src(home_foreground_bottom_obj)!=style->foreground_bottom)
+        lv_image_set_src(home_foreground_bottom_obj,style->foreground_bottom);
     visibility(home_foreground_top_obj,home && !setup && s.overlay);
     visibility(home_foreground_bottom_obj,home && !setup && s.overlay && buttons_available);
     visibility(link_icon.obj,show_overlay);visibility(battery_icon.obj,show_overlay);
@@ -375,6 +389,7 @@ static void refresh(lv_timer_t *timer) {
         const char *display_problem=s.overlay_save_failed?"设置未保存，请重试":
             s.brightness_save_failed?"亮度未保存，请重试":
             s.background_save_failed?"背景未保存，请重试":s.idle_save_failed?"息屏未保存，请重试":
+            s.theme_link_save_failed?"联动未保存，请重试":
             s.theme_save_failed?"界面未保存，请重试":NULL;
         const char *sound_problem=s.volume_save_failed?"音量未保存，请重试":
             s.cues_save_failed?"提示音未保存，请重试":NULL;
@@ -387,10 +402,12 @@ static void refresh(lv_timer_t *timer) {
             help=display_problem;
             if(menu.selected==ONLINE_DISPLAY_BACK)controls="确定返回";
         } else if(connection) {
-            help=s.profile_save_failed?"操作失败，请重试":
+            help=s.target_save_failed?"目标未保存，请重试":
+                s.profile_save_failed?"操作失败，请重试":
                 s.profile_count?"配网历史":"配网历史：暂无记录";
-            if(menu.selected==s.profile_count)controls="确定进入配网";
-            else if(menu.selected>s.profile_count)controls="确定返回";
+            if(menu.selected==0)controls="确定切换连接软件";
+            else if(menu.selected==s.profile_count+1)controls="确定进入配网";
+            else if(menu.selected>s.profile_count+1)controls="确定返回";
             else controls="短按OK选择 · 长按DOWN删除";
         } else if(sound) {
             help=sound_problem;
@@ -412,12 +429,16 @@ static void refresh(lv_timer_t *timer) {
             if(lv_label_get_long_mode(caption)!=mode)lv_label_set_long_mode(caption,mode);
         }
         if(connection) {
+            char target_row[40];
+            if(!s.secondary_configured)snprintf(target_row,sizeof(target_row),"连接：DSH（未配其他）");
+            else snprintf(target_row,sizeof(target_row),"连接：%s",online_target_name(s.target));
+            text_changed(lv_obj_get_child(settings_choices[0],0),target_row);
             for(unsigned i=0;i<s.profile_count;i++) {
                 char name[64];snprintf(name,sizeof(name),i?"%s":"当前：%s",s.profile_ssids[i]);
-                text_changed(lv_obj_get_child(settings_choices[i],0),name);
+                text_changed(lv_obj_get_child(settings_choices[i+1],0),name);
             }
-            text_changed(lv_obj_get_child(settings_choices[s.profile_count],0),"重新配置");
-            text_changed(lv_obj_get_child(settings_choices[s.profile_count+1],0),"返回设置");
+            text_changed(lv_obj_get_child(settings_choices[s.profile_count+1],0),"重新配置");
+            text_changed(lv_obj_get_child(settings_choices[s.profile_count+2],0),"返回设置");
         } else if(sound) {
             char volume[32];
             if(s.volume)snprintf(volume,sizeof(volume),"音量：%u%%",s.volume);
@@ -427,6 +448,8 @@ static void refresh(lv_timer_t *timer) {
             text_changed(lv_obj_get_child(settings_choices[ONLINE_SOUND_BACK],0),"返回设置");
         } else if(display) {
             text_changed(lv_obj_get_child(settings_choices[ONLINE_DISPLAY_THEME],0),style->label);
+            text_changed(lv_obj_get_child(settings_choices[ONLINE_DISPLAY_THEME_LINK],0),
+                s.theme_link?"形象联动：开":"形象联动：关");
             static const char *const background_labels[ONLINE_BACKGROUND_COUNT]={
                 [ONLINE_BACKGROUND_DAY]="背景：晴海茶室",
                 [ONLINE_BACKGROUND_NIGHT]="背景：星夜鲸梦",
@@ -600,6 +623,7 @@ void online_ui_key(bsp_btn_t key,bsp_btn_ev_t ev) {
     if(key==BSP_BTN_UP && ev==BSP_BTN_CLICK && up_long) {up_long=false;return;}
     unsigned command=0;
     if(ev==BSP_BTN_LONG && key==BSP_BTN_OK)command=ONLINE_KEY_LONG;
+    else if(ev==BSP_BTN_DOUBLE && key==BSP_BTN_OK)command=ONLINE_KEY_OK_DOUBLE;
     else if(ev==BSP_BTN_LONG && key==BSP_BTN_UP)command=ONLINE_KEY_UP_LONG;
     else if(ev==BSP_BTN_LONG && key==BSP_BTN_DOWN) {down_long=true;command=ONLINE_KEY_DOWN_LONG;}
     else if(ev==BSP_BTN_CLICK)command=key==BSP_BTN_OK?ONLINE_KEY_OK:key==BSP_BTN_UP?ONLINE_KEY_UP:ONLINE_KEY_DOWN;

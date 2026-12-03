@@ -17,6 +17,7 @@ ATLASES = {
     'whale_maid': ('whale-maid-atlas.png', (280, 280), 38, None),
     'claude': ('claude-atlas.png', (280, 280), 38, None),
     'chatgpt': ('chatgpt-atlas.png', (248, 248), 49, 248),
+    'hakimi': ('hakimi-atlas.png', (248, 248), 49, 248),
 }
 
 

@@ -13,6 +13,9 @@ typedef struct {
     char profile_ssids[ONLINE_PROFILE_LIMIT][33];
     bool profile_save_failed;
     online_theme_t theme; bool theme_save_failed;
+    online_target_t target; bool secondary_configured,target_save_failed;
+    uint8_t enabled_targets_mask;
+    bool theme_link,theme_link_save_failed;
     online_idle_t idle; bool idle_save_failed;
     online_background_t background; bool custom_background,background_save_failed;
     unsigned brightness; bool brightness_save_failed;
@@ -29,6 +32,8 @@ void online_volume(void);
 void online_setup(void);
 void online_select_profile(const char *ssid);
 void online_delete_profile(const char *ssid);
+void online_toggle_target(void);
+void online_toggle_theme_link(void);
 void online_cycle_theme(void);
 void online_cycle_idle(void);
 void online_cycle_background(void);

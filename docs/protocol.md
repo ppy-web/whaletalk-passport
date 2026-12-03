@@ -107,6 +107,24 @@ or invalid values default to 100. Backlight sleep uses 0 without overwriting
 the preference. Thinking animation is local presentation; it neither changes
 `voice.state`, acknowledges audio early, nor shortens Host processing time.
 
+## Multi-software switching (DSH / Antigravity / Claude / Codex)
+
+The device can optionally store up to three extra wireless-mic endpoints
+(`Antigravity` default 3102, `Claude` default 3103, `Codex` default 3104) in the
+same `dsh_voice` NVS namespace (`target`, `targets`, `theme_link`, `theme_map`)
+without altering the primary `profiles` v2 blob, device identity, or partition
+table. Legacy `ag_cfg` and `theme_ag` keys are read transparently as fallbacks
+when `targets` or `theme_map` are absent. `POST /save` accepts an optional
+`targets` map (or legacy `antigravity`), `themeLink`, and `themeMap` (2 bits per
+theme ID, default `0` = DSH). `GET /current` exposes non-secret metadata
+(`tokenSet` instead of raw secrets).
+
+When at least one extra target is enabled, the user can hot-switch across all
+enabled targets without rebooting via a Home double-click on OK, row 0 in
+Connection Settings, or optional avatar theme auto-linking. Switching closes and
+re-initializes the WebSocket client cleanly on the active Wi-Fi association while
+still adhering to the same GCP 7.0.0 audio subset and secret-zeroing rules.
+
 ## Optional voice feedback
 
 The device advertises `voice.feedback`; the connector echoes it only when supported.

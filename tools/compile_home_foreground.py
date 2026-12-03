@@ -9,6 +9,7 @@ ASSETS = (
     ('home-foreground.png', 'home_foreground.c', 'home_foreground'),
     ('claude-foreground.png', 'claude_foreground.c', 'claude_foreground'),
     ('chatgpt-foreground.png', 'chatgpt_foreground.c', 'chatgpt_foreground'),
+    ('hakimi-foreground.png', 'hakimi_foreground.c', 'hakimi_foreground'),
 )
 WIDTH, HEIGHT = 240, 320
 REGIONS = (('top', 0, 35), ('bottom', 268, 320))

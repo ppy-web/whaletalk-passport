@@ -40,6 +40,10 @@ The ChatGPT dragon girl expression atlas was generated with built-in imagegen
 from the user-supplied 148186519_p3_master1200.jpg character illustration.
 See assets/characters/generation.json for the reference hash and prompt.
 
+The Hakimi catgirl atlas and star-ribbon foreground were generated with built-in
+imagegen using the user-supplied 148186519_p4_master1200.jpg character illustration.
+See assets/characters/generation.json and assets/ui/hakimi-generation.json.
+
 Downloadable custom-background examples in assets/backgrounds/examples/ were
 generated with built-in imagegen and resized with Pillow on 2026-11-05. They
 are provided under this repository's MIT license and are not embedded in firmware.

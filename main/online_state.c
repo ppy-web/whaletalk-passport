@@ -3,6 +3,37 @@
 #include <stdio.h>
 #include <errno.h>
 static bool bounded(const char *s,size_t n) { return memchr(s,0,n)!=NULL; }
+static bool valid_token_string(const char *token,bool *is_pairing) {
+    if(!token || !*token)return false;
+    size_t len=strlen(token);
+    bool pairing=len==4 && strspn(token,"0123456789")==4;
+    if(is_pairing)*is_pairing=pairing;
+    if(!pairing && len<24)return false;
+    if(strpbrk(token,"\r\n\t "))return false;
+    for(size_t i=0;i<len;i++) {
+        unsigned char ch=(unsigned char)token[i];
+        if(ch<0x20 || ch==0x7f)return false;
+    }
+    return true;
+}
+static bool is_private_ipv4_url(const char *url) {
+    unsigned a=0,b=0,d=0,e=0,port=0;int used=0;
+    if(!url)return false;
+    if(sscanf(url,"ws://%u.%u.%u.%u:%u/api/realtime%n",&a,&b,&d,&e,&port,&used)!=5 ||
+       (size_t)used!=strlen(url) || a>255 || b>255 || d>255 || e>255 || !port || port>65535)
+        return false;
+    return a==10 || (a==172 && b>=16 && b<=31) || (a==192 && b==168);
+}
+bool online_token_valid(const char *token,bool require_private_ip,const char *ip) {
+    bool pairing=false;
+    if(!valid_token_string(token,&pairing))return false;
+    if(pairing && require_private_ip) {
+        char url[64];
+        if(!online_endpoint_from_ip_port(ip,3101,url,sizeof(url)))return false;
+        if(!is_private_ipv4_url(url))return false;
+    }
+    return true;
+}
 bool online_config_valid(const online_config_t *c) {
     if(!c || c->version!=1 || !bounded(c->ssid,sizeof(c->ssid)) ||
        !bounded(c->password,sizeof(c->password)) || !bounded(c->url,sizeof(c->url)) ||
@@ -12,19 +43,127 @@ bool online_config_valid(const online_config_t *c) {
     const char *host=NULL;
     if(!strncmp(c->url,"ws://",5)) host=c->url+5;
     if(!strncmp(c->url,"wss://",6)) host=c->url+6;
-    size_t token_length=strlen(c->token);
-    bool pairing=token_length==4 && strspn(c->token,"0123456789")==4;
-    if(!host || !*host || *host=='/' || (!pairing && token_length<24)) return false;
-    if(strpbrk(c->url,"@?#\r\n\t ") || strpbrk(c->token,"\r\n\t ")) return false;
+    bool pairing=false;
+    if(!host || !*host || *host=='/' || !valid_token_string(c->token,&pairing)) return false;
+    if(strpbrk(c->url,"@?#\r\n\t ")) return false;
     const char *path=strchr(host,'/');
     if(!path || strcmp(path,"/api/realtime")) return false;
-    if(pairing) {
-        unsigned a,b,d,e,port;int used=0;
-        if(sscanf(c->url,"ws://%u.%u.%u.%u:%u/api/realtime%n",&a,&b,&d,&e,&port,&used)!=5 ||
-           (size_t)used!=strlen(c->url) || a>255 || b>255 || d>255 || e>255 || !port || port>65535 ||
-           !(a==10 || (a==172 && b>=16 && b<=31) || (a==192 && b==168)))return false;
+    if(pairing && !is_private_ipv4_url(c->url)) return false;
+    return true;
+}
+bool online_url_extract_host_port(const char *url,char *host,size_t host_size,unsigned *port) {
+    if(!url || !host || !host_size || !port)return false;
+    const char *p=NULL;
+    bool tls=false;
+    if(!strncmp(url,"ws://",5))p=url+5;
+    else if(!strncmp(url,"wss://",6)){p=url+6;tls=true;}
+    if(!p || !*p || *p=='/' || *p=='[')return false;
+    const char *slash=strchr(p,'/');
+    size_t authority_len=slash?(size_t)(slash-p):strlen(p);
+    if(!authority_len)return false;
+    const char *colon=memchr(p,':',authority_len);
+    size_t host_len=colon?(size_t)(colon-p):authority_len;
+    if(!host_len || host_len>=host_size)return false;
+    memcpy(host,p,host_len);host[host_len]='\0';
+    unsigned parsed=tls?443u:3101u;
+    if(colon) {
+        size_t port_len=authority_len-host_len-1;
+        if(!port_len || port_len>5)return false;
+        parsed=0;
+        for(size_t i=0;i<port_len;i++) {
+            char ch=colon[1+i];
+            if(ch<'0' || ch>'9')return false;
+            parsed=parsed*10+(unsigned)(ch-'0');
+        }
+        if(!parsed || parsed>65535)return false;
+    }
+    *port=parsed;
+    return true;
+}
+bool online_secondary_valid(const online_secondary_t *s) {
+    if(!s || s->version!=1 || s->enabled>1 || s->follow_ip>1 || s->follow_token>1 || s->reserved!=0)return false;
+    if(!bounded(s->ip,sizeof(s->ip)) || !bounded(s->token,sizeof(s->token)))return false;
+    if(!s->enabled)return true;
+    if(!s->port)return false;
+    if(!s->follow_ip) {
+        char url[64];
+        if(!online_endpoint_from_ip_port(s->ip,s->port,url,sizeof(url)))return false;
+    }
+    if(!s->follow_token) {
+        if(!online_token_valid(s->token,!s->follow_ip,s->ip))return false;
     }
     return true;
+}
+static bool resolve_secondary_slot(const online_config_t *primary,const online_secondary_t *secondary,
+                                   online_target_t slot_target,online_config_t *resolved,online_target_t *effective) {
+    if(!primary || !resolved || !effective)return false;
+    if(slot_target>ONLINE_TARGET_DSH && slot_target<ONLINE_TARGET_COUNT &&
+       secondary && secondary->enabled && online_secondary_valid(secondary)) {
+        char host[64]={0};unsigned primary_port=0;
+        const char *target_ip=secondary->ip;
+        if(secondary->follow_ip) {
+            if(!online_url_extract_host_port(primary->url,host,sizeof(host),&primary_port))goto fallback;
+            target_ip=host;
+        }
+        online_config_t candidate={.version=1};
+        memcpy(candidate.ssid,primary->ssid,sizeof(candidate.ssid));
+        memcpy(candidate.password,primary->password,sizeof(candidate.password));
+        if(!online_endpoint_from_ip_port(target_ip,secondary->port,candidate.url,sizeof(candidate.url)))goto fallback;
+        const char *tok=secondary->follow_token?primary->token:secondary->token;
+        if(strlen(tok)>=sizeof(candidate.token))goto fallback;
+        memcpy(candidate.token,tok,strlen(tok)+1);
+        if(online_config_valid(&candidate)) {
+            *resolved=candidate;
+            memset(&candidate,0,sizeof(candidate));
+            *effective=slot_target;
+            return true;
+        }
+        memset(&candidate,0,sizeof(candidate));
+    }
+fallback:
+    *resolved=*primary;
+    *effective=ONLINE_TARGET_DSH;
+    return online_config_valid(resolved);
+}
+bool online_target_resolve(const online_config_t *primary,const online_secondary_t *secondary,
+                           online_target_t requested,online_config_t *resolved,online_target_t *effective) {
+    online_target_t slot=online_target_normalize((unsigned)requested)==ONLINE_TARGET_ANTIGRAVITY
+        ?ONLINE_TARGET_ANTIGRAVITY:ONLINE_TARGET_DSH;
+    return resolve_secondary_slot(primary,secondary,slot,resolved,effective);
+}
+void online_targets_defaults(online_targets_t *out) {
+    if(!out)return;
+    memset(out,0,sizeof(*out));
+    out->version=1;
+    for(unsigned i=0;i<ONLINE_EXTRA_TARGET_COUNT;i++) {
+        out->items[i].version=1;
+        out->items[i].follow_ip=1;
+        out->items[i].follow_token=1;
+        out->items[i].port=(uint16_t)online_target_default_port((online_target_t)(i+1));
+    }
+}
+bool online_targets_valid(const online_targets_t *targets) {
+    if(!targets || targets->version!=1)return false;
+    for(unsigned i=0;i<ONLINE_EXTRA_TARGET_COUNT;i++) {
+        if(!online_secondary_valid(&targets->items[i]))return false;
+    }
+    return true;
+}
+uint8_t online_targets_enabled_mask(const online_targets_t *targets) {
+    uint8_t mask=1u<<ONLINE_TARGET_DSH;
+    if(!targets || targets->version!=1)return mask;
+    for(unsigned i=0;i<ONLINE_EXTRA_TARGET_COUNT;i++) {
+        if(targets->items[i].enabled && online_secondary_valid(&targets->items[i]))
+            mask|=(uint8_t)(1u<<(i+1));
+    }
+    return mask;
+}
+bool online_targets_resolve(const online_config_t *primary,const online_targets_t *targets,
+                            online_target_t requested,online_config_t *resolved,online_target_t *effective) {
+    online_target_t norm=online_target_normalize((unsigned)requested);
+    const online_secondary_t *slot=(norm>ONLINE_TARGET_DSH && targets && targets->version==1)
+        ?&targets->items[norm-1]:NULL;
+    return resolve_secondary_slot(primary,slot,norm,resolved,effective);
 }
 bool online_reuse_wifi(online_config_t *next,const online_config_t *previous) {
     if(!next || !online_config_valid(previous))return false;
@@ -186,8 +325,76 @@ bool online_endpoint_from_ip_port(const char *ip,unsigned port,char *out,size_t 
 
 online_theme_t online_theme_normalize(unsigned stored) {
     return stored==ONLINE_THEME_WHALE_MAID || stored==ONLINE_THEME_CLAUDE ||
-        stored==ONLINE_THEME_BACKGROUND_ONLY || stored==ONLINE_THEME_CHATGPT
+        stored==ONLINE_THEME_BACKGROUND_ONLY || stored==ONLINE_THEME_CHATGPT || stored==ONLINE_THEME_HAKIMI
         ?(online_theme_t)stored:ONLINE_THEME_WHALE;
+}
+online_target_t online_target_normalize(unsigned stored) {
+    return stored<ONLINE_TARGET_COUNT?(online_target_t)stored:ONLINE_TARGET_DSH;
+}
+online_target_t online_target_toggle(online_target_t current) {
+    return online_target_normalize((unsigned)current)==ONLINE_TARGET_ANTIGRAVITY?ONLINE_TARGET_DSH:ONLINE_TARGET_ANTIGRAVITY;
+}
+online_target_t online_target_next_enabled(online_target_t current,uint8_t enabled_mask) {
+    online_target_t cur=online_target_normalize((unsigned)current);
+    uint8_t mask=(uint8_t)(enabled_mask | (1u<<ONLINE_TARGET_DSH));
+    for(unsigned step=1;step<ONLINE_TARGET_COUNT;step++) {
+        online_target_t cand=(online_target_t)(((unsigned)cur+step)%ONLINE_TARGET_COUNT);
+        if(mask & (1u<<(unsigned)cand))return cand;
+    }
+    return ONLINE_TARGET_DSH;
+}
+unsigned online_target_default_port(online_target_t target) {
+    static const unsigned ports[ONLINE_TARGET_COUNT]={3101,3102,3103,3104};
+    return ports[online_target_normalize((unsigned)target)];
+}
+const char *online_target_name(online_target_t target) {
+    static const char *const names[ONLINE_TARGET_COUNT]={"DSH","Antigravity","Claude","Codex"};
+    return names[online_target_normalize((unsigned)target)];
+}
+const char *online_target_short_name(online_target_t target) {
+    static const char *const names[ONLINE_TARGET_COUNT]={"DSH","AG","Claude","Codex"};
+    return names[online_target_normalize((unsigned)target)];
+}
+uint16_t online_theme_mask_sanitize(uint16_t mask) {
+    uint16_t allowed=0;
+    for(unsigned i=0;i<ONLINE_THEME_COUNT && i<16;i++) {
+        if(online_theme_normalize(i)==(online_theme_t)i)allowed|=(uint16_t)(1u<<i);
+    }
+    return (uint16_t)(mask & allowed);
+}
+online_target_t online_theme_target(online_theme_t theme,uint16_t ag_mask) {
+    online_theme_t normalized=online_theme_normalize((unsigned)theme);
+    return ((unsigned)normalized<16 && (ag_mask & (1u<<(unsigned)normalized)))
+        ?ONLINE_TARGET_ANTIGRAVITY:ONLINE_TARGET_DSH;
+}
+uint32_t online_theme_map_sanitize(uint32_t map) {
+    uint32_t clean=0;
+    for(unsigned i=0;i<ONLINE_THEME_COUNT && i<16;i++) {
+        if(online_theme_normalize(i)!=(online_theme_t)i)continue;
+        unsigned val=(map>>(i*2u))&0x3u;
+        if(val<ONLINE_TARGET_COUNT)clean|=(val<<(i*2u));
+    }
+    return clean;
+}
+online_target_t online_theme_map_get(uint32_t map,online_theme_t theme) {
+    unsigned id=(unsigned)online_theme_normalize((unsigned)theme);
+    if(id>=16)return ONLINE_TARGET_DSH;
+    return online_target_normalize((map>>(id*2u))&0x3u);
+}
+uint32_t online_theme_map_set(uint32_t map,online_theme_t theme,online_target_t target) {
+    unsigned id=(unsigned)online_theme_normalize((unsigned)theme);
+    if(id>=16)return online_theme_map_sanitize(map);
+    uint32_t cleared=map & ~(0x3u<<(id*2u));
+    uint32_t val=(uint32_t)online_target_normalize((unsigned)target);
+    return online_theme_map_sanitize(cleared | (val<<(id*2u)));
+}
+uint32_t online_theme_map_from_legacy_mask(uint16_t ag_mask) {
+    uint32_t clean=0;
+    uint16_t sanitized=online_theme_mask_sanitize(ag_mask);
+    for(unsigned i=0;i<ONLINE_THEME_COUNT && i<16;i++) {
+        if(sanitized & (1u<<i))clean|=((uint32_t)ONLINE_TARGET_ANTIGRAVITY<<(i*2u));
+    }
+    return clean;
 }
 online_background_t online_background_normalize(unsigned stored) {
     return stored<ONLINE_BACKGROUND_COUNT?(online_background_t)stored:ONLINE_BACKGROUND_DAY;
@@ -250,7 +457,8 @@ online_theme_t online_theme_next(online_theme_t theme) {
         case ONLINE_THEME_WHALE: return ONLINE_THEME_WHALE_MAID;
         case ONLINE_THEME_WHALE_MAID: return ONLINE_THEME_CLAUDE;
         case ONLINE_THEME_CLAUDE: return ONLINE_THEME_CHATGPT;
-        case ONLINE_THEME_CHATGPT: return ONLINE_THEME_BACKGROUND_ONLY;
+        case ONLINE_THEME_CHATGPT: return ONLINE_THEME_HAKIMI;
+        case ONLINE_THEME_HAKIMI: return ONLINE_THEME_BACKGROUND_ONLY;
         default: return ONLINE_THEME_WHALE;
     }
 }
@@ -292,7 +500,7 @@ unsigned online_menu_items(const online_menu_t *menu) {
         case ONLINE_SETTINGS: return ONLINE_MENU_COUNT;
         case ONLINE_DISPLAY: return ONLINE_DISPLAY_COUNT;
         case ONLINE_SOUND: return ONLINE_SOUND_COUNT;
-        case ONLINE_CONNECTION: return menu->network_count+2;
+        case ONLINE_CONNECTION: return menu->network_count+3;
         default: return 0;
     }
 }
@@ -313,7 +521,8 @@ online_action_t online_menu_key(online_menu_t *m,online_key_t key) {
             m->selected=(m->selected+offset)%ONLINE_MENU_COUNT;
             return ONLINE_ACTION_NONE;
         }
-        if(key==ONLINE_KEY_DOWN_LONG && m->page==ONLINE_CONNECTION && m->selected<m->network_count)
+        if(key==ONLINE_KEY_DOWN_LONG && m->page==ONLINE_CONNECTION &&
+           m->selected>=1 && m->selected<=m->network_count)
             return ONLINE_ACTION_NETWORK_DELETE;
         return key==ONLINE_KEY_UP_LONG?ONLINE_ACTION_OVERLAY:ONLINE_ACTION_NONE;
     }
@@ -324,6 +533,7 @@ online_action_t online_menu_key(online_menu_t *m,online_key_t key) {
     }
     if(m->page==ONLINE_HOME) {
         if(key==ONLINE_KEY_OK)return m->provisioning?resume_network(m):ONLINE_ACTION_MIC;
+        if(key==ONLINE_KEY_OK_DOUBLE)return m->provisioning?ONLINE_ACTION_NONE:ONLINE_ACTION_TARGET;
         if(key==ONLINE_KEY_UP)return ONLINE_ACTION_VOLUME;
         if(key==ONLINE_KEY_DOWN)return ONLINE_ACTION_CANCEL;
         return ONLINE_ACTION_NONE;
@@ -350,6 +560,7 @@ online_action_t online_menu_key(online_menu_t *m,online_key_t key) {
         }
         case ONLINE_DISPLAY:
             if(m->selected==ONLINE_DISPLAY_THEME)return ONLINE_ACTION_THEME;
+            if(m->selected==ONLINE_DISPLAY_THEME_LINK)return ONLINE_ACTION_THEME_LINK;
             if(m->selected==ONLINE_DISPLAY_BACKGROUND)return ONLINE_ACTION_BACKGROUND;
             if(m->selected==ONLINE_DISPLAY_BRIGHTNESS)return ONLINE_ACTION_BRIGHTNESS;
             if(m->selected==ONLINE_DISPLAY_IDLE)return ONLINE_ACTION_IDLE;
@@ -365,8 +576,9 @@ online_action_t online_menu_key(online_menu_t *m,online_key_t key) {
             m->page=ONLINE_SETTINGS;m->selected=ONLINE_MENU_SOUND;
             break;
         case ONLINE_CONNECTION:
-            if(m->selected<m->network_count)return m->selected?ONLINE_ACTION_NETWORK:resume_network(m);
-            if(m->selected==m->network_count) {
+            if(m->selected==0)return ONLINE_ACTION_TARGET;
+            if(m->selected<=m->network_count)return m->selected>1?ONLINE_ACTION_NETWORK:resume_network(m);
+            if(m->selected==m->network_count+1) {
                 m->page=ONLINE_HOME;m->selected=0;
                 return ONLINE_ACTION_SETUP;
             }

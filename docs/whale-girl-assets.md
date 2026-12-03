@@ -1,7 +1,7 @@
 # 鲸语角色与背景素材
 
 设备内应用名为「鲸语」，仓库名保持 WhaleTalk Passport。默认大肥鱼。
-长按 OK，进入「系统设置 → 界面」后短按 OK，按大肥鱼、鲸鱼娘、Claude、ChatGPT、仅背景的顺序切换。
+长按 OK，进入「系统设置 → 界面」后短按 OK，按大肥鱼、鲸鱼娘、Claude、ChatGPT、哈基米、仅背景的顺序切换。
 长按 OK 返回首页。外观选择使用原有的 `dsh_voice/theme`，兼容已保存的旧选项，不重写连接配置。
 
 ## 文件与来源
@@ -18,7 +18,8 @@
   每套保持同一角色构图，按待机、聆听、思考、说话、眨眼、错误排列。完整提示词及参考图哈希见
   [角色生成记录](../assets/characters/generation.json)。
 - [ChatGPT 图集](../assets/characters/chatgpt-atlas.png)于 2026-11-18 用内置 imagegen 根据用户提供的银发龙娘立绘生成，保留银白长发、龙角、紫眼、结形发饰与白裙。六帧顺序与 Claude 相同，参考图哈希和提示词见[角色生成记录](../assets/characters/generation.json)。
-- `assets/characters/*_avatar.c` 是各图集生成的 Flash 数据。大肥鱼十帧，鲸鱼娘、Claude 和 ChatGPT 各六帧。源 PNG 留在素材目录。
+- [哈基米图集](../assets/characters/hakimi-atlas.png)于 2026-12-03 用内置 imagegen 根据用户提供的猫娘原型生成，保留蓝紫长发、猫耳、粉金异瞳和四角星发饰。参考图哈希和提示词见[角色生成记录](../assets/characters/generation.json)。
+- `assets/characters/*_avatar.c` 是各图集生成的 Flash 数据。大肥鱼十帧，其余角色各六帧。源 PNG 留在素材目录。
 - `assets/backgrounds/*-source.png`：2026-11-05 内置 `imagegen` 生成的「晴海茶室」「星夜鲸梦」高清原图。
 - `assets/backgrounds/seaside-tea.png`、`moonlit-dream.png`：240×320、256 色 PNG 参考图。
 - `assets/backgrounds/whale_backgrounds.c`：晴海、星夜为 240×320，四季预置图为 120×160。
@@ -45,13 +46,13 @@ python tools/render_preview.py
 转换按图集分格、采样、裁剪和编码。大肥鱼的竖向帧采样为 216×288，置于屏幕坐标 (12, 38)，
 下缘从屏幕第 295 行渐隐到第 319 行。两枚首页状态图标分列两侧，为双脚留出空间。
 鲸鱼娘和 Claude 方形帧采样为 280×280，置于 (-20, 38)。
-ChatGPT 方形帧采样为 248×248，置于 (-4, 49)，从屏幕第 248 行渐隐到第 296 行。
-四套立绘在 35 像素状态栏下共用 240×285 的原生绘制区域。
+ChatGPT 和哈基米方形帧采样为 248×248，置于 (-4, 49)，从屏幕第 248 行渐隐到第 296 行。
+五套立绘在 35 像素状态栏下共用 240×285 的原生绘制区域。
 每帧使用 256 项 RGB565/A8 调色板。I8 索引每 16 行进行独立无损 Deflate 压缩，
-末带保留实际行数。带偏移表让 LVGL 直接定位要绘制的行。四套立绘按切换顺序各用约 215、154、167、138 KiB Flash。
+末带保留实际行数。带偏移表让 LVGL 直接定位要绘制的行。五套立绘按切换顺序各用约 215、154、167、138、152 KiB Flash。
 立绘、前景与内置背景在 LVGL 绘制时共用 3,840 字节的静态行带缓存。
 解压所需的工作区和输出 RGB565 或 RGB565/A8 的像素行缓冲共用同一段静态空间，按绘制顺序复用。
-大肥鱼思考时维持托腮姿势，由顶部三点动效提示等待。鲸鱼娘、Claude 和 ChatGPT 思考时按 3.2 秒循环表情。
+大肥鱼思考时维持托腮姿势，由顶部三点动效提示等待。其余角色思考时按 3.2 秒循环表情。
 说话时有限频率切换嘴型。各帧底部的透明渐隐可直接叠在内置背景或用户自定义背景上。
 自定义图由网页压缩为 WTBG v1：8 字节头、16 项 RGB565LE 调色板（32 字节）、
 96×128 的 I4 像素（6,144 字节），高半字节在前，总长 6,184 字节。设备验证后存入 NVS
@@ -73,3 +74,5 @@ Use case: identity-preserve. Create ONE production expression sprite ATLAS for a
 `tools/compile_home_foreground.py` 将上下边缘转换为与角色共用的调色板和分带压缩格式，由同一解码器逐行输出 RGB565+A8。预览为 LVGL 合成状态。
 
 ChatGPT 龙娘专属前景 [chatgpt-foreground.png](../assets/ui/chatgpt-foreground.png) 由内置 imagegen 参考角色图集与现有前景构图生成，提示词见[生成记录](../assets/ui/chatgpt-generation.json)。切换到 ChatGPT 时自动使用，沿用同一压缩和解码流程。
+
+哈基米使用[四角星与缎带前景](../assets/ui/hakimi-foreground.png)，上下两段共占用约 10 KiB Flash。参考图、提示词和输出哈希见[前景生成记录](../assets/ui/hakimi-generation.json)。

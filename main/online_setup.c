@@ -2,6 +2,7 @@
 #include "online_setup_scan.h"
 #include "online_profiles.h"
 #include "online_onboarding.h"
+#include "online_theme.h"
 #include "online_background.h"
 #include "whale_band.h"
 #include "whale_backgrounds.h"
@@ -67,6 +68,9 @@ extern const unsigned char setup_page_start[] asm("_binary_setup_page_html_gz_st
 extern const unsigned char setup_page_end[] asm("_binary_setup_page_html_gz_end");
 static online_config_t previous;
 static bool has_previous;
+static online_targets_t previous_targets;
+static bool previous_theme_link;
+static uint32_t previous_theme_map;
 static bool uploaded_background;
 static char hotspot_ssid[33];
 extern const unsigned char appearance_start[] asm("_binary_appearance_page_html_gz_start");
@@ -161,20 +165,39 @@ static esp_err_t background_apply(httpd_req_t *r) {
 static esp_err_t home(httpd_req_t *r) {
     return send_page(r,setup_page_start,setup_page_end-setup_page_start);
 }
+static const char *const target_keys[ONLINE_EXTRA_TARGET_COUNT]={"antigravity","claude","codex"};
+static void add_target_json(cJSON *parent,const char *key,const online_secondary_t *item,unsigned default_port) {
+    cJSON *obj=cJSON_AddObjectToObject(parent,key);
+    cJSON_AddBoolToObject(obj,"enabled",item->enabled!=0);
+    cJSON_AddBoolToObject(obj,"followIp",item->follow_ip!=0);
+    cJSON_AddBoolToObject(obj,"followToken",item->follow_token!=0);
+    cJSON_AddStringToObject(obj,"ip",item->ip);
+    cJSON_AddNumberToObject(obj,"port",item->port?item->port:default_port);
+    cJSON_AddBoolToObject(obj,"tokenSet",item->token[0]!='\0');
+}
 static esp_err_t current(httpd_req_t *r) {
     cJSON *j=cJSON_CreateObject();
     cJSON_AddStringToObject(j,"nonce",nonce);
     cJSON_AddBoolToObject(j,"configured",has_previous);
     cJSON_AddNumberToObject(j,"background",online_background_load());
     cJSON_AddBoolToObject(j,"customBackground",uploaded_background || online_background_custom_available());
+    cJSON_AddNumberToObject(j,"target",online_target_load());
+    cJSON_AddBoolToObject(j,"themeLink",previous_theme_link);
+    cJSON_AddNumberToObject(j,"themeMap",(double)previous_theme_map);
+    add_target_json(j,"antigravity",&previous_targets.items[0],3102);
+    cJSON *targets_obj=cJSON_AddObjectToObject(j,"targets");
+    for(unsigned i=0;i<ONLINE_EXTRA_TARGET_COUNT;i++)
+        add_target_json(targets_obj,target_keys[i],&previous_targets.items[i],3102+i);
     if(has_previous) {
         cJSON_AddStringToObject(j,"ssid",previous.ssid);
-        const char *host=strstr(previous.url,"://");host=host?host+3:previous.url;
-        char ip[64]={0};size_t len=strcspn(host,":/");
-        if(len<sizeof(ip))memcpy(ip,host,len);
-        cJSON_AddStringToObject(j,"ip",ip);
-        const char *colon=strchr(host,':');
-        cJSON_AddNumberToObject(j,"port",colon?atoi(colon+1):3101);
+        char ip[64]={0};unsigned port=3101;
+        if(online_url_extract_host_port(previous.url,ip,sizeof(ip),&port)) {
+            cJSON_AddStringToObject(j,"ip",ip);
+            cJSON_AddNumberToObject(j,"port",port);
+        } else {
+            cJSON_AddStringToObject(j,"ip","");
+            cJSON_AddNumberToObject(j,"port",3101);
+        }
     }
     char *raw=cJSON_PrintUnformatted(j);cJSON_Delete(j);
     if(!raw)return ESP_ERR_NO_MEM;
@@ -186,17 +209,47 @@ static bool field(cJSON *j,const char *key,char *out,size_t cap) {
     if(!cJSON_IsString(v) || strlen(v->valuestring)>=cap) return false;
     strcpy(out,v->valuestring); return true;
 }
+static bool parse_secondary_item(cJSON *obj,const online_secondary_t *prev,const online_config_t *primary,
+                                 online_target_t slot_target,online_secondary_t *out) {
+    if(!cJSON_IsObject(obj))return false;
+    memset(out,0,sizeof(*out));
+    out->version=1;out->follow_ip=1;out->follow_token=1;
+    out->port=(uint16_t)online_target_default_port(slot_target);
+    out->enabled=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj,"enabled"))?1:0;
+    if(!out->enabled)return true;
+    out->follow_ip=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj,"followIp"))?1:0;
+    out->follow_token=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj,"followToken"))?1:0;
+    cJSON *p=cJSON_GetObjectItemCaseSensitive(obj,"port");
+    if(!cJSON_IsNumber(p) || p->valuedouble!=p->valueint || p->valueint<1 || p->valueint>65535)return false;
+    out->port=(uint16_t)p->valueint;
+    if(!out->follow_ip && !field(obj,"ip",out->ip,sizeof(out->ip)))return false;
+    if(!out->follow_token) {
+        if(!field(obj,"token",out->token,sizeof(out->token)))return false;
+        if(!out->token[0] && prev && prev->token[0])
+            memcpy(out->token,prev->token,sizeof(out->token));
+    }
+    online_config_t resolved={0};online_target_t eff=ONLINE_TARGET_DSH;
+    bool ok=online_secondary_valid(out) &&
+        online_target_resolve(primary,out,slot_target,&resolved,&eff) &&
+        eff==slot_target;
+    memset(&resolved,0,sizeof(resolved));
+    return ok;
+}
 static esp_err_t save(httpd_req_t *r) {
     if(!setup_authorized(r))
         return httpd_resp_send_err(r,HTTPD_403_FORBIDDEN,"请重新打开配置页");
-    if(saved || r->content_len<=0 || r->content_len>1200) return httpd_resp_send_err(r,HTTPD_400_BAD_REQUEST,"配置无效");
-    char body[1201];size_t used=0;
+    if(saved || r->content_len<=0 || r->content_len>3072) return httpd_resp_send_err(r,HTTPD_400_BAD_REQUEST,"配置无效");
+    char *body=malloc((size_t)r->content_len+1);
+    if(!body)return httpd_resp_send_err(r,HTTPD_500_INTERNAL_SERVER_ERROR,"内存不足，请重试");
+    size_t used=0;
     while(used<(size_t)r->content_len) {
         int n=httpd_req_recv(r,body+used,r->content_len-used);
-        if(n<=0) return ESP_FAIL;
+        if(n<=0){memset(body,0,(size_t)r->content_len+1);free(body);return ESP_FAIL;}
         used+=n;
     }
-    body[used]=0;cJSON *j=cJSON_Parse(body);online_config_t c={.version=1};
+    body[used]=0;cJSON *j=cJSON_Parse(body);
+    memset(body,0,(size_t)r->content_len+1);free(body);
+    online_config_t c={.version=1};
     char ip[16]={0};
     cJSON *port=cJSON_GetObjectItemCaseSensitive(j,"port");
     bool keep=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j,"keepWifi"));
@@ -208,10 +261,65 @@ static esp_err_t save(httpd_req_t *r) {
         cJSON_IsNumber(port) && port->valuedouble==port->valueint && port->valueint>0 &&
         field(j,"ip",ip,sizeof(ip)) && online_endpoint_from_ip_port(ip,(unsigned)port->valueint,c.url,sizeof(c.url)) &&
         field(j,"token",c.token,sizeof(c.token)) && online_config_valid(&c);
-    cJSON_Delete(j);memset(body,0,sizeof(body));
-    if(!valid) {memset(&c,0,sizeof(c));return httpd_resp_send_err(r,HTTPD_400_BAD_REQUEST,"检查 Wi-Fi、电脑 IP 和 4 位配对码");}
+
+    bool has_targets=false,extra_valid=true;
+    online_targets_t *targets=calloc(1,sizeof(*targets));
+    if(!targets){cJSON_Delete(j);memset(&c,0,sizeof(c));return httpd_resp_send_err(r,HTTPD_500_INTERNAL_SERVER_ERROR,"内存不足，请重试");}
+    online_targets_defaults(targets);
+    cJSON *targets_json=j?cJSON_GetObjectItemCaseSensitive(j,"targets"):NULL;
+    cJSON *ag_json=j?cJSON_GetObjectItemCaseSensitive(j,"antigravity"):NULL;
+    if(valid && targets_json) {
+        has_targets=true;
+        if(!cJSON_IsObject(targets_json))extra_valid=false;
+        else {
+            for(unsigned i=0;i<ONLINE_EXTRA_TARGET_COUNT;i++) {
+                cJSON *item=cJSON_GetObjectItemCaseSensitive(targets_json,target_keys[i]);
+                if(!item)continue;
+                if(!parse_secondary_item(item,&previous_targets.items[i],&c,(online_target_t)(i+1),&targets->items[i])) {
+                    extra_valid=false;break;
+                }
+            }
+        }
+    } else if(valid && ag_json) {
+        has_targets=true;
+        extra_valid=parse_secondary_item(ag_json,&previous_targets.items[0],&c,ONLINE_TARGET_ANTIGRAVITY,&targets->items[0]);
+    }
+
+    bool has_theme_link=false,theme_link=false,has_theme_map=false;
+    uint32_t theme_map=0;
+    cJSON *tl_json=j?cJSON_GetObjectItemCaseSensitive(j,"themeLink"):NULL;
+    if(tl_json) {
+        if(!cJSON_IsBool(tl_json))extra_valid=false;
+        else {has_theme_link=true;theme_link=cJSON_IsTrue(tl_json);}
+    }
+    cJSON *map_json=j?cJSON_GetObjectItemCaseSensitive(j,"themeMap"):NULL;
+    cJSON *legacy_mask_json=j?cJSON_GetObjectItemCaseSensitive(j,"themeAgMask"):NULL;
+    if(map_json) {
+        if(!cJSON_IsNumber(map_json) || map_json->valuedouble<0 || map_json->valuedouble>4294967295.0)
+            extra_valid=false;
+        else {has_theme_map=true;theme_map=online_theme_map_sanitize((uint32_t)map_json->valuedouble);}
+    } else if(legacy_mask_json) {
+        if(!cJSON_IsNumber(legacy_mask_json) || legacy_mask_json->valuedouble!=legacy_mask_json->valueint ||
+           legacy_mask_json->valueint<0 || legacy_mask_json->valueint>65535)extra_valid=false;
+        else {has_theme_map=true;theme_map=online_theme_map_from_legacy_mask((uint16_t)legacy_mask_json->valueint);}
+    }
+
+    cJSON_Delete(j);
+    if(!valid || !extra_valid) {
+        memset(&c,0,sizeof(c));memset(targets,0,sizeof(*targets));free(targets);
+        return httpd_resp_send_err(r,HTTPD_400_BAD_REQUEST,
+            !valid?"检查 Wi-Fi、电脑 IP 和 4 位配对码":"检查多软件 IP、端口和配对码");
+    }
     bool stored=online_profile_save(&c,keep);
-    memset(&c,0,sizeof(c));
+    if(stored && has_targets)stored=online_targets_save(targets);
+    if(stored && has_targets) {
+        online_target_t cur_target=online_target_load();
+        if(!(online_targets_enabled_mask(targets) & (1u<<(unsigned)cur_target)))
+            stored=online_target_save(ONLINE_TARGET_DSH);
+    }
+    if(stored && has_theme_link)stored=online_theme_link_save(theme_link);
+    if(stored && has_theme_map)stored=online_theme_map_save(theme_map);
+    memset(&c,0,sizeof(c));memset(targets,0,sizeof(*targets));free(targets);
     if(!stored) return httpd_resp_send_err(r,HTTPD_500_INTERNAL_SERVER_ERROR,"保存失败，原配置保留，请重试");
     saved=true;httpd_resp_set_type(r,"text/plain; charset=utf-8");
     httpd_resp_sendstr(r,"已保存，正在重启连接。手机可退出设备热点。");
@@ -219,6 +327,9 @@ static esp_err_t save(httpd_req_t *r) {
 }
 esp_err_t online_start_setup(char *description,size_t size) {
     has_previous=online_profile_current(&previous);
+    online_targets_load(&previous_targets);
+    previous_theme_link=online_theme_link_load();
+    previous_theme_map=online_theme_map_load();
     wifi_config_t ap={0};
     snprintf(nonce,sizeof(nonce),"%08lx%08lx%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random());
     uint8_t mac[6];esp_err_t mac_result=esp_read_mac(mac,ESP_MAC_WIFI_SOFTAP);

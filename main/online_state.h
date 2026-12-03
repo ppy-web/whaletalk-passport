@@ -9,10 +9,28 @@ typedef enum { ONLINE_SETUP, ONLINE_CONNECTING, ONLINE_READY, ONLINE_LISTENING,
 /* Stored value 1 belonged to the removed theme; keep remaining IDs stable. */
 typedef enum {
     ONLINE_THEME_WHALE=0, ONLINE_THEME_WHALE_MAID=2, ONLINE_THEME_CLAUDE=3, ONLINE_THEME_BACKGROUND_ONLY=4,
-    ONLINE_THEME_CHATGPT=5, ONLINE_THEME_COUNT
+    ONLINE_THEME_CHATGPT=5, ONLINE_THEME_HAKIMI=6, ONLINE_THEME_COUNT
 } online_theme_t;
 online_theme_t online_theme_normalize(unsigned stored);
 online_theme_t online_theme_next(online_theme_t theme);
+
+typedef enum {
+    ONLINE_TARGET_DSH=0, ONLINE_TARGET_ANTIGRAVITY=1, ONLINE_TARGET_CLAUDE=2, ONLINE_TARGET_CODEX=3,
+    ONLINE_TARGET_COUNT
+} online_target_t;
+enum { ONLINE_EXTRA_TARGET_COUNT=ONLINE_TARGET_COUNT-1 };
+online_target_t online_target_normalize(unsigned stored);
+online_target_t online_target_toggle(online_target_t current);
+online_target_t online_target_next_enabled(online_target_t current,uint8_t enabled_mask);
+unsigned online_target_default_port(online_target_t target);
+const char *online_target_name(online_target_t target);
+const char *online_target_short_name(online_target_t target);
+uint16_t online_theme_mask_sanitize(uint16_t mask);
+online_target_t online_theme_target(online_theme_t theme,uint16_t ag_mask);
+uint32_t online_theme_map_sanitize(uint32_t map);
+online_target_t online_theme_map_get(uint32_t map,online_theme_t theme);
+uint32_t online_theme_map_set(uint32_t map,online_theme_t theme,online_target_t target);
+uint32_t online_theme_map_from_legacy_mask(uint16_t ag_mask);
 /* Persisted in dsh_voice/background and used by the local settings portal. */
 typedef enum {
     ONLINE_BACKGROUND_DAY=0, ONLINE_BACKGROUND_NIGHT=1, ONLINE_BACKGROUND_CUSTOM=2, ONLINE_BACKGROUND_OFF=3,
@@ -42,7 +60,27 @@ typedef struct { bool initialized, asleep; uint64_t activity_ms; } online_screen
 bool online_screen_step(online_screen_t *screen,uint64_t now_ms,bool activity,bool keep_awake,uint64_t timeout_ms);
 /* Configuration is stored as one versioned NVS blob, never in the image. */
 typedef struct { uint32_t version; char ssid[33], password[65], url[256], token[193]; } online_config_t;
+typedef struct {
+    uint32_t version;
+    uint8_t enabled, follow_ip, follow_token, reserved;
+    uint16_t port;
+    char ip[16], token[193];
+} online_secondary_t;
+typedef struct {
+    uint32_t version;
+    online_secondary_t items[ONLINE_EXTRA_TARGET_COUNT];
+} online_targets_t;
 bool online_config_valid(const online_config_t *c);
+bool online_token_valid(const char *token,bool require_private_ip,const char *ip);
+bool online_secondary_valid(const online_secondary_t *s);
+void online_targets_defaults(online_targets_t *out);
+bool online_targets_valid(const online_targets_t *targets);
+uint8_t online_targets_enabled_mask(const online_targets_t *targets);
+bool online_url_extract_host_port(const char *url,char *host,size_t host_size,unsigned *port);
+bool online_target_resolve(const online_config_t *primary,const online_secondary_t *secondary,
+                           online_target_t requested,online_config_t *resolved,online_target_t *effective);
+bool online_targets_resolve(const online_config_t *primary,const online_targets_t *targets,
+                            online_target_t requested,online_config_t *resolved,online_target_t *effective);
 bool online_reuse_wifi(online_config_t *next,const online_config_t *previous);
 bool online_fragment(size_t *used, size_t capacity, size_t offset, size_t length, size_t total);
 enum { PTT_IDLE, PTT_ARMED, PTT_ACTIVE, PTT_DRAINING, PTT_FAILED };
@@ -75,19 +113,21 @@ bool online_endpoint_from_ip_port(const char *ip,unsigned port,char *out,size_t 
 typedef enum { ONLINE_HOME, ONLINE_SETTINGS, ONLINE_DISPLAY, ONLINE_STATUS, ONLINE_SOUND, ONLINE_CONNECTION } online_page_t;
 typedef enum {
     ONLINE_KEY_OK=1, ONLINE_KEY_UP, ONLINE_KEY_DOWN, ONLINE_KEY_LONG,
-    ONLINE_KEY_UP_LONG, ONLINE_KEY_DOWN_LONG
+    ONLINE_KEY_UP_LONG, ONLINE_KEY_DOWN_LONG, ONLINE_KEY_OK_DOUBLE
 } online_key_t;
 typedef enum { ONLINE_ACTION_NONE, ONLINE_ACTION_MIC, ONLINE_ACTION_VOLUME,
-    ONLINE_ACTION_CANCEL, ONLINE_ACTION_SETUP, ONLINE_ACTION_THEME, ONLINE_ACTION_IDLE,
-    ONLINE_ACTION_BACKGROUND, ONLINE_ACTION_BRIGHTNESS, ONLINE_ACTION_OVERLAY,
-    ONLINE_ACTION_CUE, ONLINE_ACTION_NETWORK, ONLINE_ACTION_RESUME, ONLINE_ACTION_NETWORK_DELETE } online_action_t;
+    ONLINE_ACTION_CANCEL, ONLINE_ACTION_SETUP, ONLINE_ACTION_THEME, ONLINE_ACTION_THEME_LINK,
+    ONLINE_ACTION_IDLE, ONLINE_ACTION_BACKGROUND, ONLINE_ACTION_BRIGHTNESS, ONLINE_ACTION_OVERLAY,
+    ONLINE_ACTION_CUE, ONLINE_ACTION_TARGET, ONLINE_ACTION_NETWORK, ONLINE_ACTION_RESUME,
+    ONLINE_ACTION_NETWORK_DELETE } online_action_t;
 typedef enum {
     ONLINE_MENU_DISPLAY, ONLINE_MENU_STATUS, ONLINE_MENU_SOUND,
     ONLINE_MENU_UPLOAD, ONLINE_MENU_HOME, ONLINE_MENU_CONNECTION, ONLINE_MENU_COUNT
 } online_menu_item_t;
 enum { ONLINE_MENU_COLUMNS=2 };
-typedef enum { ONLINE_DISPLAY_THEME, ONLINE_DISPLAY_BACKGROUND, ONLINE_DISPLAY_BRIGHTNESS, ONLINE_DISPLAY_IDLE,
-    ONLINE_DISPLAY_OVERLAY, ONLINE_DISPLAY_BACK, ONLINE_DISPLAY_COUNT } online_display_item_t;
+typedef enum { ONLINE_DISPLAY_THEME, ONLINE_DISPLAY_THEME_LINK, ONLINE_DISPLAY_BACKGROUND,
+    ONLINE_DISPLAY_BRIGHTNESS, ONLINE_DISPLAY_IDLE, ONLINE_DISPLAY_OVERLAY, ONLINE_DISPLAY_BACK,
+    ONLINE_DISPLAY_COUNT } online_display_item_t;
 typedef enum { ONLINE_SOUND_VOLUME, ONLINE_SOUND_CUE, ONLINE_SOUND_BACK, ONLINE_SOUND_COUNT } online_sound_item_t;
 typedef struct {
     online_page_t page;

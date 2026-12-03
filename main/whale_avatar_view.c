@@ -13,11 +13,13 @@ static const lv_image_dsc_t *const *const portrait_frames[ONLINE_THEME_COUNT]={
     [ONLINE_THEME_WHALE_MAID]=whale_maid_avatar_frames,
     [ONLINE_THEME_CLAUDE]=claude_avatar_frames,
     [ONLINE_THEME_CHATGPT]=chatgpt_avatar_frames,
+    [ONLINE_THEME_HAKIMI]=hakimi_avatar_frames,
 };
 static const lv_image_dsc_t *frame_for(const void *source) {
     if(source==&home_foreground_top || source==&home_foreground_bottom ||
        source==&claude_foreground_top || source==&claude_foreground_bottom ||
-       source==&chatgpt_foreground_top || source==&chatgpt_foreground_bottom)return source;
+       source==&chatgpt_foreground_top || source==&chatgpt_foreground_bottom ||
+       source==&hakimi_foreground_top || source==&hakimi_foreground_bottom)return source;
     for(unsigned theme=0;theme<ONLINE_THEME_COUNT;theme++) {
         const lv_image_dsc_t *const *frames=portrait_frames[theme];
         if(frames)for(unsigned n=0;n<ONLINE_AVATAR_COUNT;n++)if(source==frames[n])return frames[n];

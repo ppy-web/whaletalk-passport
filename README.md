@@ -11,10 +11,10 @@ DSH 的 AI Passport 连接器、ASR、Agent 与 TTS 继续由电脑端提供。
 
 ## 界面预览
 
-内置大肥鱼、鲸鱼娘、Claude 和 ChatGPT 四种形象。另有「仅背景」选项，可完整显示自定义背景。四套立绘各有待机、聆听、思考、说话、眨眼和错误表情。
+内置大肥鱼、鲸鱼娘、Claude、ChatGPT 和哈基米五种形象。另有「仅背景」选项，可完整显示自定义背景。五套立绘各有待机、聆听、思考、说话、眨眼和错误表情。
 长按 OK 打开设置，在「系统设置 → 界面」短按 OK 循环切换，再长按 OK 返回首页。选择在重启后保留。
 
-![鲸语设备界面：四套角色、对话状态、形象设置与配网](docs/images/device-preview.png)
+![鲸语设备界面：五套角色、对话状态、形象设置与配网](docs/images/device-preview.png)
 
 以上由当前应用的真实 LVGL 渲染器生成，为**合成状态预览，并非实机截图**。
 
@@ -32,7 +32,7 @@ DSH 的 AI Passport 连接器、ASR、Agent 与 TTS 继续由电脑端提供。
 
 ## 体验
 
-- 四套界面共用内置与自定义背景，三个实体按键。
+- 各角色共用内置与自定义背景，使用三个实体按键操作。
 - 设备配网热点无需密码；日常接入只填电脑 IP 与 4 位配对码。
 - 默认关闭麦克风，短按 OK 开始/暂停，DOWN 取消，UP 调音量，长按 OK 设置。
 - 16 kHz 录音、24 kHz 播放，完成播放后回执，再恢复收音。
@@ -76,6 +76,7 @@ dsh plugin --profile web add dsh-xiaomi-tts@latest
 连接电脑的 Windows 移动热点时，电脑地址通常为 `192.168.137.1`，以系统实际网卡为准。
 网页端口 `3080` 与设备接口 `3101` 独立。完整步骤与范围受限的防火墙示例见
 [中文指南](docs/guide.zh_CN.md)；English readers can use the [English guide](docs/guide.md).
+如果想把小鲸鱼直接变成 **Antigravity / Claude / Codex 的无线麦克风**（免改固件，也可双击 `tools\antigravity_mic_bridge\start-console.bat` 打开中文电脑控制台实时看状态与操作），请查看 [无线麦克风桥接指南](docs/antigravity-voice.zh_CN.md)。
 
 **Host 版本要求：** 需要包含 4 位配对、会话恢复以及发送节拍补偿的连接器。
 这些配套改动独立维护在插件中；若已安装的发布版尚未包含，请使用对应的开发源码构建，

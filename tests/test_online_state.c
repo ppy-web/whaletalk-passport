@@ -192,8 +192,10 @@ int main(void) {
     assert(!online_ptt_release_waiting(&talk,false));online_ptt_release_state(&talk);
     assert(atomic_load(&talk.mode)==PTT_DRAINING);
     online_menu_t menu={0};
+    assert(online_menu_key(&menu,ONLINE_KEY_OK_DOUBLE)==ONLINE_ACTION_TARGET);
     assert(online_menu_key(&menu,ONLINE_KEY_LONG)==ONLINE_ACTION_NONE);
     assert(menu.page==ONLINE_SETTINGS && menu.selected==0);
+    assert(online_menu_key(&menu,ONLINE_KEY_OK_DOUBLE)==ONLINE_ACTION_NONE);
     assert(online_menu_key(&menu,ONLINE_KEY_UP_LONG)==ONLINE_ACTION_NONE);
     assert(menu.selected==ONLINE_MENU_HOME);
     assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE);
@@ -208,6 +210,9 @@ int main(void) {
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_NONE);
     assert(menu.page==ONLINE_DISPLAY);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_THEME);
+    online_menu_key(&menu,ONLINE_KEY_DOWN);
+    assert(menu.selected==ONLINE_DISPLAY_THEME_LINK);
+    assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_THEME_LINK);
     online_menu_key(&menu,ONLINE_KEY_DOWN);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_BACKGROUND);
     online_menu_key(&menu,ONLINE_KEY_DOWN);
@@ -244,28 +249,35 @@ int main(void) {
     assert(menu.selected==5);
     online_menu_key(&menu,ONLINE_KEY_OK);
     assert(menu.page==ONLINE_CONNECTION && menu.selected==0);
+    assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_TARGET);
+    online_menu_key(&menu,ONLINE_KEY_DOWN);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_SETUP && menu.page==ONLINE_HOME);
     online_menu_key(&menu,ONLINE_KEY_LONG);
     online_menu_key(&menu,ONLINE_KEY_UP);
     menu.network_count=6;
     online_menu_key(&menu,ONLINE_KEY_OK);
     assert(menu.page==ONLINE_CONNECTION);
+    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE); /* Row 0 is target switch. */
+    assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_TARGET);
+    online_menu_key(&menu,ONLINE_KEY_DOWN);
+    assert(menu.selected==1);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_NONE); /* Already selected. */
-    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NETWORK_DELETE && menu.selected==0);
-    online_menu_key(&menu,ONLINE_KEY_UP);assert(menu.selected==7);
-    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE && menu.selected==7);
+    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NETWORK_DELETE && menu.selected==1);
+    online_menu_key(&menu,ONLINE_KEY_UP);online_menu_key(&menu,ONLINE_KEY_UP);assert(menu.selected==8);
+    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE && menu.selected==8);
     online_menu_key(&menu,ONLINE_KEY_OK);
     assert(menu.page==ONLINE_SETTINGS && menu.selected==ONLINE_MENU_CONNECTION);
     online_menu_key(&menu,ONLINE_KEY_OK);
-    online_menu_key(&menu,ONLINE_KEY_DOWN);
-    assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_NETWORK && menu.selected==1);
+    online_menu_key(&menu,ONLINE_KEY_DOWN);online_menu_key(&menu,ONLINE_KEY_DOWN);
+    assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_NETWORK && menu.selected==2);
     for(unsigned i=0;i<4;i++)online_menu_key(&menu,ONLINE_KEY_DOWN);
-    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NETWORK_DELETE && menu.selected==5);
+    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NETWORK_DELETE && menu.selected==6);
     online_menu_key(&menu,ONLINE_KEY_DOWN);
-    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE && menu.selected==6);
+    assert(online_menu_key(&menu,ONLINE_KEY_DOWN_LONG)==ONLINE_ACTION_NONE && menu.selected==7);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_SETUP);
     assert(menu.page==ONLINE_HOME);
     menu.provisioning=true;
+    assert(online_menu_key(&menu,ONLINE_KEY_OK_DOUBLE)==ONLINE_ACTION_NONE);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_RESUME);
     online_menu_key(&menu,ONLINE_KEY_LONG);
     for(unsigned i=0;i<ONLINE_MENU_HOME;i++)online_menu_key(&menu,ONLINE_KEY_DOWN);
@@ -274,6 +286,7 @@ int main(void) {
     online_menu_key(&menu,ONLINE_KEY_UP);
     online_menu_key(&menu,ONLINE_KEY_OK);
     assert(menu.page==ONLINE_CONNECTION && menu.selected==0);
+    online_menu_key(&menu,ONLINE_KEY_DOWN);
     assert(online_menu_key(&menu,ONLINE_KEY_OK)==ONLINE_ACTION_RESUME);
     assert(online_menu_key(&menu,ONLINE_KEY_LONG)==ONLINE_ACTION_RESUME && menu.page==ONLINE_HOME);
     menu.network_count=0;
@@ -289,7 +302,8 @@ int main(void) {
     assert(online_theme_next(ONLINE_THEME_WHALE)==ONLINE_THEME_WHALE_MAID);
     assert(online_theme_next(ONLINE_THEME_WHALE_MAID)==ONLINE_THEME_CLAUDE);
     assert(online_theme_next(ONLINE_THEME_CLAUDE)==ONLINE_THEME_CHATGPT);
-    assert(online_theme_next(ONLINE_THEME_CHATGPT)==ONLINE_THEME_BACKGROUND_ONLY);
+    assert(online_theme_next(ONLINE_THEME_CHATGPT)==ONLINE_THEME_HAKIMI);
+    assert(online_theme_next(ONLINE_THEME_HAKIMI)==ONLINE_THEME_BACKGROUND_ONLY);
     assert(online_theme_next(ONLINE_THEME_BACKGROUND_ONLY)==ONLINE_THEME_WHALE);
     assert(online_background_normalize(255)==ONLINE_BACKGROUND_DAY);
     assert(online_background_next(ONLINE_BACKGROUND_DAY,false)==ONLINE_BACKGROUND_NIGHT);
@@ -339,5 +353,89 @@ int main(void) {
     assert(online_avatar_frame(ONLINE_THEME_WHALE,ONLINE_SPEAKING,true,1800,1300)==ONLINE_AVATAR_SPEAKING_CLOSED_BLINK);
     assert(online_avatar_frame(ONLINE_THEME_WHALE,ONLINE_SPEAKING,true,1801,1350)==ONLINE_AVATAR_SPEAKING);
     assert(online_avatar_frame(ONLINE_THEME_WHALE,ONLINE_SPEAKING,true,0,4700)==ONLINE_AVATAR_SPEAKING_CLOSED_BLINK);
+    /* Dual-target resolution and theme auto-linking checks. */
+    assert(online_target_normalize(255)==ONLINE_TARGET_DSH);
+    assert(online_target_toggle(ONLINE_TARGET_DSH)==ONLINE_TARGET_ANTIGRAVITY);
+    assert(online_target_toggle(ONLINE_TARGET_ANTIGRAVITY)==ONLINE_TARGET_DSH);
+    assert(online_target_default_port(ONLINE_TARGET_DSH)==3101);
+    assert(online_target_default_port(ONLINE_TARGET_ANTIGRAVITY)==3102);
+    assert(online_target_default_port(ONLINE_TARGET_CLAUDE)==3103);
+    assert(online_target_default_port(ONLINE_TARGET_CODEX)==3104);
+    assert(!strcmp(online_target_name(ONLINE_TARGET_DSH),"DSH"));
+    assert(!strcmp(online_target_name(ONLINE_TARGET_ANTIGRAVITY),"Antigravity"));
+    assert(!strcmp(online_target_name(ONLINE_TARGET_CLAUDE),"Claude"));
+    assert(!strcmp(online_target_name(ONLINE_TARGET_CODEX),"Codex"));
+    assert(!strcmp(online_target_short_name(ONLINE_TARGET_ANTIGRAVITY),"AG"));
+    assert(!strcmp(online_target_short_name(ONLINE_TARGET_CLAUDE),"Claude"));
+    assert(online_target_next_enabled(ONLINE_TARGET_DSH,0x01)==ONLINE_TARGET_DSH);
+    assert(online_target_next_enabled(ONLINE_TARGET_DSH,(1u<<0)|(1u<<2))==ONLINE_TARGET_CLAUDE);
+    assert(online_target_next_enabled(ONLINE_TARGET_CLAUDE,(1u<<0)|(1u<<2))==ONLINE_TARGET_DSH);
+    assert(online_target_next_enabled(ONLINE_TARGET_ANTIGRAVITY,0x0F)==ONLINE_TARGET_CLAUDE);
+    assert(online_target_next_enabled(ONLINE_TARGET_CODEX,0x0F)==ONLINE_TARGET_DSH);
+
+    assert(online_theme_mask_sanitize(0xFFFFu)==((1u<<0)|(1u<<2)|(1u<<3)|(1u<<4)|(1u<<5)|(1u<<6)));
+    for(unsigned t=0;t<ONLINE_THEME_COUNT;t++) {
+        assert(online_theme_target((online_theme_t)t,0)==ONLINE_TARGET_DSH);
+        assert(online_theme_map_get(0,(online_theme_t)t)==ONLINE_TARGET_DSH);
+    }
+    uint32_t map=0;
+    map=online_theme_map_set(map,ONLINE_THEME_HAKIMI,ONLINE_TARGET_ANTIGRAVITY);
+    map=online_theme_map_set(map,ONLINE_THEME_CLAUDE,ONLINE_TARGET_CLAUDE);
+    map=online_theme_map_set(map,ONLINE_THEME_CHATGPT,ONLINE_TARGET_CODEX);
+    assert(online_theme_map_get(map,ONLINE_THEME_WHALE)==ONLINE_TARGET_DSH);
+    assert(online_theme_map_get(map,ONLINE_THEME_HAKIMI)==ONLINE_TARGET_ANTIGRAVITY);
+    assert(online_theme_map_get(map,ONLINE_THEME_CLAUDE)==ONLINE_TARGET_CLAUDE);
+    assert(online_theme_map_get(map,ONLINE_THEME_CHATGPT)==ONLINE_TARGET_CODEX);
+    uint32_t legacy_map=online_theme_map_from_legacy_mask((uint16_t)(1u<<ONLINE_THEME_HAKIMI));
+    assert(online_theme_map_get(legacy_map,ONLINE_THEME_HAKIMI)==ONLINE_TARGET_ANTIGRAVITY);
+    assert(online_theme_map_get(legacy_map,ONLINE_THEME_CLAUDE)==ONLINE_TARGET_DSH);
+
+    online_targets_t all={0};
+    online_targets_defaults(&all);
+    assert(online_targets_valid(&all));
+    assert(online_targets_enabled_mask(&all)==(1u<<ONLINE_TARGET_DSH));
+    all.items[1].enabled=1; /* Claude on 3103 */
+    all.items[2].enabled=1; /* Codex on 3104 */
+    assert(online_targets_enabled_mask(&all)==((1u<<ONLINE_TARGET_DSH)|(1u<<ONLINE_TARGET_CLAUDE)|(1u<<ONLINE_TARGET_CODEX)));
+    online_config_t primary={.version=1,.ssid="Home",.password="secretpass",.url="ws://192.168.1.10:3101/api/realtime",.token="0123"};
+    online_config_t resolved={0};online_target_t eff=ONLINE_TARGET_DSH;
+    assert(online_targets_resolve(&primary,&all,ONLINE_TARGET_CLAUDE,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_CLAUDE && !strcmp(resolved.url,"ws://192.168.1.10:3103/api/realtime"));
+    assert(online_targets_resolve(&primary,&all,ONLINE_TARGET_CODEX,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_CODEX && !strcmp(resolved.url,"ws://192.168.1.10:3104/api/realtime"));
+    assert(online_targets_resolve(&primary,&all,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_DSH); /* Disabled slot falls back to DSH. */
+    online_secondary_t sec={.version=1,.enabled=1,.follow_ip=1,.follow_token=1,.port=3102};
+    assert(online_secondary_valid(&sec));
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_ANTIGRAVITY);
+    assert(!strcmp(resolved.url,"ws://192.168.1.10:3102/api/realtime"));
+    assert(!strcmp(resolved.token,"0123"));
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_DSH,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_DSH && !strcmp(resolved.url,primary.url));
+
+    sec.follow_ip=0;strcpy(sec.ip,"192.168.137.1");
+    sec.follow_token=0;strcpy(sec.token,"5678");
+    assert(online_secondary_valid(&sec));
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_ANTIGRAVITY);
+    assert(!strcmp(resolved.url,"ws://192.168.137.1:3102/api/realtime"));
+    assert(!strcmp(resolved.token,"5678"));
+
+    strcpy(sec.ip,"198.51.100.2"); /* Public IP cannot use 4-digit short code. */
+    assert(!online_secondary_valid(&sec));
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_DSH); /* Safely falls back to primary DSH. */
+
+    sec.enabled=0;
+    assert(online_secondary_valid(&sec));
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_DSH);
+
+    online_config_t domain_primary={.version=1,.ssid="Home",.password="secretpass",.url="wss://voice.example.com/api/realtime",.token="long-token-over-24-characters"};
+    online_secondary_t follow_domain={.version=1,.enabled=1,.follow_ip=1,.follow_token=1,.port=3102};
+    assert(online_target_resolve(&domain_primary,&follow_domain,ONLINE_TARGET_ANTIGRAVITY,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_DSH); /* Cannot turn domain URL into secondary IPv4. */
+
     puts("Online configuration, theme navigation and frame bounds: PASS");
 }

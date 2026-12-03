@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>小鲸鱼语音控制台 · WhaleTalk Passport</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --card-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #0284c7;
+      --blue-soft: #e0f2fe;
+      --green: #059669;
+      --green-soft: #d1fae5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --rose: #e11d48;
+      --rose-soft: #ffe4e6;
+      --shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 20px 18px 42px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .pill.ok { background: var(--green-soft); color: var(--green); border-color: #a7f3d0; }
+    .pill.live { background: var(--blue-soft); color: var(--blue); border-color: #bae6fd; }
+    .pill.warn { background: var(--amber-soft); color: var(--amber); border-color: #fde68a; }
+    .pill.err { background: var(--rose-soft); color: var(--rose); border-color: #fecdd3; }
+
+    button, select, input {
+      font: inherit;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+    .btn-primary:hover:not(:disabled) { background: #0369a1; border-color: #0369a1; }
+    .btn-danger {
+      background: var(--rose);
+      color: #fff;
+      border-color: var(--rose);
+    }
+    .btn-danger:hover:not(:disabled) { background: #be123c; border-color: #be123c; }
+    .btn-soft {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border-color: #bae6fd;
+    }
+    .btn-soft:hover:not(:disabled) { background: #bae6fd; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .col { display: flex; flex-direction: column; gap: 18px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .subtext {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .alert {
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      border: 1px solid;
+    }
+    .alert-amber {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .alert-rose {
+      background: #fff1f2;
+      border-color: #fda4af;
+      color: #9f1239;
+    }
+    .alert h3 { margin: 0 0 6px; font-size: 14px; }
+    .alert ol { margin: 6px 0 10px; padding-left: 18px; }
+    .alert-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+    .hero-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--card-muted);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .hero-main { font-size: 17px; font-weight: 700; }
+    .hero-hint { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    .meter-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fcfdff;
+      margin-bottom: 14px;
+    }
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meter-track {
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #10b981, #f59e0b);
+      transition: width 0.08s linear;
+    }
+
+    .device-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: var(--card-muted);
+    }
+    .kv-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .kv span { color: var(--muted); }
+    .kv strong { font-weight: 600; }
+
+    .seg {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #fff;
+      color: var(--blue);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .targets-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .targets-grid { grid-template-columns: 1fr; }
+    }
+
+    .target-card {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .target-card.active {
+      border-color: var(--green);
+      background: #f6fefb;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+    }
+    .target-card.disabled {
+      opacity: 0.68;
+      background: var(--card-muted);
+    }
+    .target-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .target-name { font-size: 15px; font-weight: 700; }
+    .target-port {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .target-win {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .target-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .advanced-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field-row label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .input, select.input {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 7px 10px;
+      background: #fff;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .input:focus {
+      outline: 2px solid #bae6fd;
+      border-color: var(--blue);
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .inline-row .input { flex: 1; min-width: 0; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .toggle-row:last-child { border-bottom: 0; }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: 0.18s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: 0.18s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+    .switch input:checked + .slider { background: var(--blue); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    .code-box {
+      font-family: ui-monospace, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      word-break: break-all;
+      border: 1px solid var(--border);
+    }
+
+    .logs-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .log-item {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--card-muted);
+    }
+    .log-time {
+      color: var(--muted);
+      font-family: ui-monospace, Consolas, monospace;
+      flex-shrink: 0;
+    }
+    .log-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .log-tag.info { background: var(--blue-soft); color: var(--blue); }
+    .log-tag.warn { background: var(--amber-soft); color: var(--amber); }
+    .log-tag.error { background: var(--rose-soft); color: var(--rose); }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { background: var(--rose); }
+
+    .hidden { display: none !important; }
+    details summary { cursor: pointer; font-size: 12px; color: var(--blue); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">鲸</div>
+        <div>
+          <h1>小鲸鱼语音控制台</h1>
+          <p>把小鲸鱼变成电脑的无线麦克风，给 Antigravity / Claude / Codex 说话输入</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="wsBadge" class="pill warn"><span class="dot"></span><span id="wsBadgeText">连接控制台…</span></span>
+        <button id="btnToggleRun" class="btn btn-primary" type="button">启动服务</button>
+        <button id="btnRestart" class="btn" type="button">重启</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="col">
+        <!-- 实时状态卡片 -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">1. 当前实时状态</h2>
+            <span id="statusPill" class="pill"><span class="dot"></span><span id="statusPillText">读取中</span></span>
+          </div>
+
+          <div id="vbAlert" class="alert alert-amber hidden">
+            <h3>还没安装 VB-Cable 虚拟声卡（仅需装一次）</h3>
+            <div>小鲸鱼的声音需要通过一根“虚拟声卡线”传给电脑软件：</div>
+            <ol>
+              <li>下载并解压免费的 <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Virtual Cable</a>，右键以管理员身份运行安装后重启电脑；</li>
+              <li>在 Windows「声音设置 → 输出」里把默认播放设备改回你的耳机/音箱；</li>
+              <li>回到这里点下方「重新扫描声卡」即可直接开启。</li>
+            </ol>
+            <div class="alert-actions">
+              <button id="btnRescanAudio" class="btn btn-primary btn-sm" type="button">重新扫描声卡</button>
+              <button id="btnNoAudioMode" class="btn btn-sm" type="button">无声卡试用（先测小鲸鱼连接）</button>
+            </div>
+          </div>
+
+          <div id="generalErrorAlert" class="alert alert-rose hidden">
+            <h3>服务提示</h3>
+            <div id="generalErrorText"></div>
+          </div>
+
+          <div class="hero-status">
+            <div>
+              <div id="heroTitle" class="hero-main">等待加载…</div>
+              <div id="heroHint" class="hero-hint">正在连接本地控制台</div>
+            </div>
+            <div class="top-actions">
+              <button id="btnTestTone" class="btn btn-soft btn-sm" type="button">播放 440Hz 测试音</button>
+              <button id="btnFlush" class="btn btn-sm" type="button">立刻静音</button>
+              <button id="btnDisconnect" class="btn btn-sm hidden" type="button">断开小鲸鱼</button>
+            </div>
+          </div>
+
+          <div class="meter-box">
+            <div class="meter-top">
+              <span><strong>实时麦克风音量</strong>：<span id="meterPct">0%</span></span>
+              <span class="subtext">缓冲 <strong id="bufMs">0.0</strong> ms · 流畅度：<strong id="bufHealth">就绪</strong></span>
+            </div>
+            <div class="meter-track">
+              <div id="meterFill" class="meter-fill"></div>
+            </div>
+          </div>
+
+          <div class="device-strip">
+            <div class="kv-row">
+              <div class="kv"><span>在线小鲸鱼：</span><strong id="devId">未连接</strong></div>
+              <div class="kv"><span>设备 IP：</span><strong id="devIp">-</strong></div>
+              <div class="kv"><span>当前软件：</span><strong id="devTarget">-</strong></div>
+              <div class="kv"><span>收音状态：</span><strong id="devMic">-</strong></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 软件通道与窗口控制 -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">2. 桌面软件通道</h2>
+              <div class="subtext">小鲸鱼双击 OK 键或切换形象时，会自动连到这里对应的端口</div>
+            </div>
+            <div class="seg" role="group" aria-label="运行模式">
+              <button id="modeMultiBtn" type="button">多软件并存（推荐）</button>
+              <button id="modeSingleBtn" type="button">单软件模式</button>
+            </div>
+          </div>
+
+          <div id="targetsContainer" class="targets-grid"></div>
+        </section>
+
+        <!-- 实时动态日志 -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">实时动态记录</h2>
+              <div class="subtext">设备连上、切窗口、收音动作都会实时记在这里</div>
+            </div>
+            <button id="btnClearLogs" class="btn btn-sm" type="button">清空日志</button>
+          </div>
+          <div id="logsList" class="logs-list"></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <!-- 虚拟声卡与增益 -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">虚拟麦克风设置</h2>
+            <span id="audioBadge" class="pill"><span class="dot"></span><span id="audioBadgeText">检查中</span></span>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 12px;">
+            <label for="deviceSelect">声音输出给哪个虚拟声卡</label>
+            <div class="inline-row">
+              <select id="deviceSelect" class="input"></select>
+              <button id="btnRefreshDevices" class="btn btn-sm" type="button">刷新</button>
+            </div>
+          </div>
+
+          <div id="speakerWarn" class="alert alert-amber hidden" style="margin-bottom: 12px;">
+            当前选中的不是虚拟麦（CABLE Input），可能会从电脑音箱回放自己的声音。建议选回 <strong>CABLE Input</strong>。
+          </div>
+
+          <div class="field-row">
+            <label for="gainRange">麦克风音量放大（当前 <strong id="gainValue">1.0x</strong>，改了立刻生效不断连）</label>
+            <input id="gainRange" type="range" min="0.5" max="3.0" step="0.1" value="1.0" />
+          </div>
+        </section>
+
+        <!-- 小鲸鱼配网速查 -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">小鲸鱼配网信息（一键复制）</h2>
+              <div class="subtext">在手机连上小鲸鱼配网页面 <code>192.168.4.1</code> 时照着填</div>
+            </div>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 10px;">
+            <label for="ipSelect">电脑局域网 IP</label>
+            <div class="inline-row">
+              <select id="ipSelect" class="input"></select>
+              <button id="btnCopyIp" class="btn btn-sm" type="button">复制</button>
+            </div>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 10px;">
+            <label for="codeInput">4 位配对码（要与小鲸鱼一致）</label>
+            <div class="inline-row">
+              <input id="codeInput" class="input" type="password" autocomplete="off" placeholder="4位数字，如 1234" />
+              <button id="btnToggleCode" class="btn btn-sm" type="button">显示</button>
+              <button id="btnCopyCode" class="btn btn-sm" type="button">复制</button>
+              <button id="btnApplyCode" class="btn btn-soft btn-sm" type="button">应用</button>
+              <button id="btnRegenCode" class="btn btn-sm" type="button">换一个</button>
+            </div>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 10px;">
+            <label>端口一览</label>
+            <div id="portsQuickView" class="code-box">DSH: 3101 · Antigravity: 3102 · Claude: 3103 · Codex: 3104</div>
+          </div>
+
+          <details>
+            <summary>小鲸鱼连超时了？点这里看 Windows 防火墙放行命令</summary>
+            <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 8px;">
+              <div class="subtext">请用管理员 PowerShell 运行一次下面命令（只对专用局域网放行）：</div>
+              <div id="fwCmd" class="code-box">New-NetFirewallRule -DisplayName "WhaleTalk Multi-Software Bridge" -Direction Inbound -Protocol TCP -LocalPort 3101-3104 -Profile Private -Action Allow</div>
+              <button id="btnCopyFw" class="btn btn-sm" type="button" style="align-self: flex-start;">复制防火墙命令</button>
+            </div>
+          </details>
+        </section>
+
+        <!-- 实时联动开关 -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">实时联动开关</h2>
+              <div class="subtext">改完立即生效，不用重启，也不会断开小鲸鱼</div>
+            </div>
+            <button id="btnRefreshWindows" class="btn btn-sm" type="button">扫描桌面窗口</button>
+          </div>
+
+          <div>
+            <div class="toggle-row">
+              <div>
+                <div><strong>自动切到对应软件窗口</strong></div>
+                <div class="subtext">小鲸鱼切换目标或开始说话时把对应桌面端放到最前</div>
+              </div>
+              <label class="switch">
+                <input id="chkAutoFocus" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div><strong>说话时自动按 Win+H</strong></div>
+                <div class="subtext">开麦自动唤醒 Windows 系统听写（没配单独快捷键时生效）</div>
+              </div>
+              <label class="switch">
+                <input id="chkWinH" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div><strong>连续说话防小鲸鱼息屏</strong></div>
+                <div class="subtext">持续说话超过 1 分钟时保持屏幕亮起不闭麦</div>
+              </div>
+              <label class="switch">
+                <input id="chkVadKeepalive" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CONSOLE_TOKEN = "__CONSOLE_TOKEN__";
+    const $ = (id) => document.getElementById(id);
+
+    let ws = null;
+    let reqSeq = 1;
+    const pending = new Map();
+    let state = null;
+    let reconnectDelay = 500;
+    let codeRevealed = false;
+    let codeDirty = false;
+    let lastLogSignature = "";
+
+    function showToast(text, isError = false) {
+      const el = $("toast");
+      el.textContent = text;
+      el.className = "toast show" + (isError ? " err" : "");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.className = "toast";
+      }, 2600);
+    }
+
+    function sendCommand(action, payload = {}) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        showToast("还没连上控制台服务，请稍候再试", true);
+        return Promise.reject(new Error("ws-not-open"));
+      }
+      const id = String(reqSeq++);
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify({ id, action, payload }));
+      });
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制" + label);
+      } catch (_) {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        tmp.remove();
+        showToast("已复制" + label);
+      }
+    }
+
+    function applyTelemetry(tel) {
+      if (!tel) return;
+      if (state) {
+        Object.assign(state, tel);
+      }
+
+      const pill = $("statusPill");
+      const pillText = $("statusPillText");
+      const heroTitle = $("heroTitle");
+      const heroHint = $("heroHint");
+      const btnDisconnect = $("btnDisconnect");
+
+      let pillClass = "pill";
+      let hint = "";
+      if (!tel.running) {
+        if (tel.status === "error") {
+          pillClass = "pill err";
+          hint = "请先看上方提示处理，再点右上角「启动服务」";
+        } else {
+          hint = "点击右上角「启动服务」即可开始监听";
+        }
+      } else if (tel.status === "waiting") {
+        pillClass = "pill live";
+        hint = "服务已就绪！请确认小鲸鱼连上当前电脑 IP 和配对码";
+      } else if (tel.status === "standby") {
+        pillClass = "pill ok";
+        hint = "按住小鲸鱼 DOWN 键对讲，或短按 OK 持续开麦";
+      } else if (tel.status === "speaking" || tel.status === "ptt") {
+        pillClass = "pill ok";
+        hint = "声音正实时送往 CABLE Output，说完松手或再按 OK 即可";
+      }
+
+      pill.className = pillClass;
+      pillText.textContent = tel.status_text || "未知";
+      heroTitle.textContent = tel.status_text || "等待中";
+      heroHint.textContent = hint;
+
+      const rms = Number((tel.audio_stats && tel.audio_stats.last_rms) || 0);
+      const pct = Math.min(100, Math.round(rms * 240));
+      $("meterFill").style.width = pct + "%";
+      $("meterPct").textContent = pct + "%";
+      $("bufMs").textContent = Number((tel.audio_stats && tel.audio_stats.buffered_ms) || 0).toFixed(1);
+      const underruns = Number((tel.audio_stats && tel.audio_stats.underruns) || 0);
+      $("bufHealth").textContent = underruns > 5 ? "略抖动 (" + underruns + ")" : "流畅";
+
+      const dev = tel.connected_device;
+      if (dev) {
+        $("devId").textContent = dev.instance_id || "未知";
+        $("devIp").textContent = dev.peer || "-";
+        $("devTarget").textContent = dev.label || dev.target || "-";
+        $("devMic").textContent = dev.ptt_active ? "按键对讲中" : dev.mic_active ? "持续开麦中" : "已连待机";
+        btnDisconnect.classList.remove("hidden");
+      } else {
+        $("devId").textContent = "未连接";
+        $("devIp").textContent = "-";
+        $("devTarget").textContent = "-";
+        $("devMic").textContent = "未开麦";
+        btnDisconnect.classList.add("hidden");
+      }
+
+      const liveByName = new Map((tel.targets_live || []).map((t) => [t.name, t]));
+      document.querySelectorAll("[data-target-card]").forEach((card) => {
+        const name = card.getAttribute("data-target-card");
+        const live = liveByName.get(name);
+        card.classList.toggle("active", Boolean(live && live.connected));
+        const badge = card.querySelector("[data-target-badge]");
+        if (badge) {
+          if (live && (live.ptt_active || live.mic_active)) {
+            badge.className = "pill ok";
+            badge.textContent = live.ptt_active ? "对讲收音中" : "开麦收音中";
+          } else if (live && live.connected) {
+            badge.className = "pill ok";
+            badge.textContent = "已连接";
+          } else if (live) {
+            badge.className = "pill live";
+            badge.textContent = "等待连接";
+          } else {
+            badge.className = "pill";
+            badge.textContent = card.classList.contains("disabled") ? "未启用" : "未启动";
+          }
+        }
+      });
+    }
+
+    function renderTargets(snap) {
+      const container = $("targetsContainer");
+      const openNames = new Set();
+      container.querySelectorAll("details[data-adv-for]").forEach((d) => {
+        if (d.open) openNames.add(d.getAttribute("data-adv-for"));
+      });
+      if (container.querySelector("input:focus, select:focus")) {
+        return;
+      }
+
+      container.textContent = "";
+      const targets = snap.targets || [];
+      const windows = snap.windows || [];
+
+      targets.forEach((t) => {
+        const card = document.createElement("div");
+        card.className = "target-card" + (t.connected ? " active" : "") + (!t.enabled ? " disabled" : "");
+        card.setAttribute("data-target-card", t.name);
+
+        const top = document.createElement("div");
+        top.className = "target-top";
+
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.alignItems = "center";
+        left.style.gap = "8px";
+        const nameEl = document.createElement("span");
+        nameEl.className = "target-name";
+        nameEl.textContent = t.label;
+        const portEl = document.createElement("span");
+        portEl.className = "target-port";
+        portEl.textContent = ":" + t.actual_port;
+        left.append(nameEl, portEl);
+
+        const badge = document.createElement("span");
+        badge.setAttribute("data-target-badge", "1");
+        if (t.ptt_active || t.mic_active) {
+          badge.className = "pill ok";
+          badge.textContent = t.ptt_active ? "对讲收音中" : "开麦收音中";
+        } else if (t.connected) {
+          badge.className = "pill ok";
+          badge.textContent = "已连接";
+        } else if (t.listening) {
+          badge.className = "pill live";
+          badge.textContent = "等待连接";
+        } else {
+          badge.className = "pill";
+          badge.textContent = t.enabled ? "未启动" : "未启用";
+        }
+        top.append(left, badge);
+        card.appendChild(top);
+
+        const winEl = document.createElement("div");
+        winEl.className = "target-win";
+        winEl.textContent = t.matched_window
+          ? "匹配窗口：" + t.matched_window
+          : "未发现匹配窗口（打开对应桌面端即可自动切）";
+        card.appendChild(winEl);
+
+        const actions = document.createElement("div");
+        actions.className = "target-actions";
+
+        if (snap.mode === "multi") {
+          const swLabel = document.createElement("label");
+          swLabel.style.display = "inline-flex";
+          swLabel.style.alignItems = "center";
+          swLabel.style.gap = "6px";
+          swLabel.style.fontSize = "12px";
+          swLabel.style.cursor = "pointer";
+          const sw = document.createElement("input");
+          sw.type = "checkbox";
+          sw.checked = Boolean(t.enabled);
+          sw.addEventListener("change", () => {
+            sendCommand("update_config", {
+              targets: [{ name: t.name, enabled: sw.checked }],
+            }).catch(() => {
+              sw.checked = !sw.checked;
+            });
+          });
+          const swTxt = document.createElement("span");
+          swTxt.textContent = "启用通道";
+          swLabel.append(sw, swTxt);
+          actions.appendChild(swLabel);
+        }
+
+        const focusBtn = document.createElement("button");
+        focusBtn.type = "button";
+        focusBtn.className = "btn btn-sm";
+        focusBtn.textContent = "测试切到此窗口";
+        focusBtn.addEventListener("click", () => {
+          sendCommand("focus_target", { name: t.name });
+        });
+        actions.appendChild(focusBtn);
+        card.appendChild(actions);
+
+        const details = document.createElement("details");
+        details.setAttribute("data-adv-for", t.name);
+        details.open = openNames.has(t.name);
+        const summary = document.createElement("summary");
+        summary.textContent = snap.mode === "multi" ? "自定义端口 / 窗口关键词 / 快捷键" : "修改监听端口";
+        details.appendChild(summary);
+
+        const adv = document.createElement("div");
+        adv.className = "advanced-box";
+
+        const portRow = document.createElement("div");
+        portRow.className = "field-row";
+        const portLbl = document.createElement("label");
+        portLbl.textContent = "监听端口";
+        const portInp = document.createElement("input");
+        portInp.type = "number";
+        portInp.min = "1";
+        portInp.max = "65535";
+        portInp.className = "input";
+        portInp.value = String(t.port);
+        portRow.append(portLbl, portInp);
+        adv.appendChild(portRow);
+
+        let kwInp = null;
+        let hkInp = null;
+        if (snap.mode === "multi") {
+          const kwRow = document.createElement("div");
+          kwRow.className = "field-row";
+          const kwLbl = document.createElement("label");
+          kwLbl.textContent = "窗口关键词（英文逗号分隔，从前到后优先匹配）";
+          kwInp = document.createElement("input");
+          kwInp.type = "text";
+          kwInp.className = "input";
+          kwInp.value = (t.window_keywords || []).join(", ");
+          kwRow.append(kwLbl, kwInp);
+
+          if (windows.length > 0) {
+            const pick = document.createElement("select");
+            pick.className = "input";
+            const defOpt = document.createElement("option");
+            defOpt.value = "";
+            defOpt.textContent = "从当前已打开窗口里挑一个加入…";
+            pick.appendChild(defOpt);
+            windows.forEach((w) => {
+              const stem = String(w.process_name || "").replace(/\.exe$/i, "");
+              if (!stem) return;
+              const opt = document.createElement("option");
+              opt.value = stem;
+              opt.textContent = `[${w.process_name}] ${String(w.title || "").slice(0, 36)}`;
+              pick.appendChild(opt);
+            });
+            pick.addEventListener("change", () => {
+              if (!pick.value) return;
+              const cur = kwInp.value.split(",").map((x) => x.trim()).filter(Boolean);
+              if (!cur.includes(pick.value)) cur.unshift(pick.value);
+              kwInp.value = cur.join(", ");
+              pick.value = "";
+            });
+            kwRow.appendChild(pick);
+          }
+          adv.appendChild(kwRow);
+
+          const hkRow = document.createElement("div");
+          hkRow.className = "field-row";
+          const hkLbl = document.createElement("label");
+          hkLbl.textContent = "说话时自动快捷键（留空则跟随右侧全局 Win+H）";
+          hkInp = document.createElement("input");
+          hkInp.type = "text";
+          hkInp.className = "input";
+          hkInp.placeholder = "例如 win+h 或 ctrl+m";
+          hkInp.value = t.hotkey || "";
+          hkRow.append(hkLbl, hkInp);
+          adv.appendChild(hkRow);
+        }
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "btn btn-soft btn-sm";
+        saveBtn.textContent = "保存设置";
+        saveBtn.addEventListener("click", () => {
+          const p = Number(portInp.value);
+          if (snap.mode === "single") {
+            sendCommand("update_config", { single_port: p }).then((r) => {
+              if (r.ok) showToast("已保存单软件端口");
+            });
+            return;
+          }
+          sendCommand("update_config", {
+            targets: [
+              {
+                name: t.name,
+                port: p,
+                window_keywords: kwInp.value,
+                hotkey: hkInp.value.trim() || null,
+              },
+            ],
+          }).then((r) => {
+            if (r.ok) showToast("已保存 " + t.label + " 设置");
+          });
+        });
+        adv.appendChild(saveBtn);
+
+        details.appendChild(adv);
+        card.appendChild(details);
+        container.appendChild(card);
+      });
+
+      // DSH 独立服务状态检测卡
+      if (snap.mode === "multi") {
+        const dshCard = document.createElement("div");
+        dshCard.className = "target-card";
+        const top = document.createElement("div");
+        top.className = "target-top";
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.alignItems = "center";
+        left.style.gap = "8px";
+        const nameEl = document.createElement("span");
+        nameEl.className = "target-name";
+        nameEl.textContent = "DSH 语音助手";
+        const portEl = document.createElement("span");
+        portEl.className = "target-port";
+        portEl.textContent = ":3101";
+        left.append(nameEl, portEl);
+
+        const badge = document.createElement("span");
+        if (snap.dsh_status === "running") {
+          badge.className = "pill ok";
+          badge.textContent = "正在运行";
+        } else {
+          badge.className = "pill";
+          badge.textContent = "未检测到";
+        }
+        top.append(left, badge);
+        dshCard.appendChild(top);
+
+        const desc = document.createElement("div");
+        desc.className = "subtext";
+        desc.textContent =
+          snap.dsh_status === "running"
+            ? "DSH 已在本机 3101 端口就绪，小鲸鱼可随时切回 DSH 聊天。"
+            : "这是一个独立软件（dsh-xiaomi-tts）。如需完整语音对话，打开 DSH 即可共用。";
+        dshCard.appendChild(desc);
+
+        const dshBtn = document.createElement("button");
+        dshBtn.type = "button";
+        dshBtn.className = "btn btn-sm";
+        dshBtn.style.alignSelf = "flex-start";
+        dshBtn.textContent = "重新检测 DSH";
+        dshBtn.addEventListener("click", () => sendCommand("check_dsh"));
+        dshCard.appendChild(dshBtn);
+        container.appendChild(dshCard);
+      }
+    }
+
+    function renderSnapshot(snap) {
+      state = snap;
+      const cfg = snap.config || {};
+
+      const btnRun = $("btnToggleRun");
+      btnRun.textContent = snap.running ? "停止服务" : "启动服务";
+      btnRun.className = "btn " + (snap.running ? "btn-danger" : "btn-primary");
+      $("btnRestart").disabled = !snap.running;
+
+      const vbMissing = !snap.running && snap.error_code === "vb_cable_missing";
+      $("vbAlert").classList.toggle("hidden", !vbMissing);
+
+      const hasOtherErr = Boolean(snap.error) && !vbMissing;
+      $("generalErrorAlert").classList.toggle("hidden", !hasOtherErr);
+      $("generalErrorText").textContent = snap.error || "";
+
+      $("modeMultiBtn").classList.toggle("active", snap.mode === "multi");
+      $("modeSingleBtn").classList.toggle("active", snap.mode === "single");
+
+      // 虚拟声卡设备下拉框
+      const devSelect = $("deviceSelect");
+      const devList = snap.devices || [];
+      const curChoice = cfg.no_audio ? "__no_audio__" : (cfg.device_query || "");
+      devSelect.textContent = "";
+
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "";
+      autoOpt.textContent = snap.has_virtual_cable
+        ? "自动选择 VB-Cable (CABLE Input 推荐)"
+        : "自动选择 VB-Cable（尚未检测到 CABLE Input）";
+      devSelect.appendChild(autoOpt);
+
+      devList.forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = String(d.index);
+        const tag = d.is_virtual_cable ? " [推荐虚拟麦]" : "";
+        opt.textContent = `${d.name} (${d.hostapi})${tag}`;
+        devSelect.appendChild(opt);
+      });
+
+      const noAudioOpt = document.createElement("option");
+      noAudioOpt.value = "__no_audio__";
+      noAudioOpt.textContent = "仅信令联调（无声卡模式，适合先测连接）";
+      devSelect.appendChild(noAudioOpt);
+
+      if (curChoice === "__no_audio__") {
+        devSelect.value = "__no_audio__";
+      } else if (curChoice) {
+        const matched = devList.find(
+          (d) => String(d.index) === curChoice || d.name.toLowerCase().includes(curChoice.toLowerCase())
+        );
+        devSelect.value = matched ? String(matched.index) : "";
+      } else {
+        devSelect.value = "";
+      }
+
+      const audioBadge = $("audioBadge");
+      const audioBadgeText = $("audioBadgeText");
+      if (cfg.no_audio) {
+        audioBadge.className = "pill warn";
+        audioBadgeText.textContent = "无声卡联调";
+      } else if (snap.has_virtual_cable) {
+        audioBadge.className = "pill ok";
+        audioBadgeText.textContent = "虚拟麦已就绪";
+      } else {
+        audioBadge.className = "pill err";
+        audioBadgeText.textContent = "缺少 VB-Cable";
+      }
+
+      const selectedDev = devList.find((d) => String(d.index) === devSelect.value);
+      const nonVirtualSelected = Boolean(!cfg.no_audio && selectedDev && !selectedDev.is_virtual_cable);
+      $("speakerWarn").classList.toggle("hidden", !nonVirtualSelected);
+
+      if (document.activeElement !== $("gainRange")) {
+        $("gainRange").value = String(cfg.gain || 1.0);
+      }
+      $("gainValue").textContent = Number(cfg.gain || 1.0).toFixed(1) + "x";
+
+      // 局域网 IP 下拉
+      const ipSelect = $("ipSelect");
+      const prevIp = ipSelect.value;
+      ipSelect.textContent = "";
+      (snap.lan_ips || ["127.0.0.1"]).forEach((ip) => {
+        const opt = document.createElement("option");
+        opt.value = ip;
+        opt.textContent = ip;
+        ipSelect.appendChild(opt);
+      });
+      if (prevIp && (snap.lan_ips || []).includes(prevIp)) {
+        ipSelect.value = prevIp;
+      }
+
+      if (!codeDirty && document.activeElement !== $("codeInput")) {
+        $("codeInput").value = cfg.pairing_code || "";
+      }
+
+      // 端口速览
+      if (snap.mode === "multi") {
+        const parts = ["DSH: 3101"];
+        (snap.targets || []).forEach((t) => {
+          if (t.enabled) parts.push(`${t.label}: ${t.actual_port}`);
+        });
+        $("portsQuickView").textContent = parts.join(" · ");
+      } else {
+        $("portsQuickView").textContent = `单软件模式：${cfg.single_port || 3101}`;
+      }
+
+      $("chkAutoFocus").checked = Boolean(cfg.auto_focus);
+      $("chkWinH").checked = Boolean(cfg.trigger_win_h);
+      $("chkVadKeepalive").checked = Boolean(cfg.vad_keepalive);
+
+      renderTargets(snap);
+      applyTelemetry(snap);
+
+      // 日志列表
+      const logs = snap.logs || [];
+      const sig = logs.length + ":" + (logs.length ? logs[logs.length - 1].time + logs[logs.length - 1].message : "");
+      if (sig !== lastLogSignature) {
+        lastLogSignature = sig;
+        const list = $("logsList");
+        list.textContent = "";
+        if (logs.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "subtext";
+          empty.textContent = "暂时还没有动态记录";
+          list.appendChild(empty);
+        } else {
+          logs.slice().reverse().forEach((entry) => {
+            const row = document.createElement("div");
+            row.className = "log-item";
+            const tm = document.createElement("span");
+            tm.className = "log-time";
+            tm.textContent = entry.time || "";
+            const tag = document.createElement("span");
+            tag.className = "log-tag " + (entry.level || "info");
+            tag.textContent = entry.level === "error" ? "异常" : entry.level === "warn" ? "提示" : "动态";
+            const msg = document.createElement("span");
+            msg.textContent = entry.message || "";
+            row.append(tm, tag, msg);
+            list.appendChild(row);
+          });
+        }
+      }
+    }
+
+    function connectWs() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const url = `${proto}//${location.host}/api/ui/ws?token=${encodeURIComponent(CONSOLE_TOKEN)}`;
+      const socket = new WebSocket(url);
+      ws = socket;
+
+      socket.addEventListener("open", () => {
+        reconnectDelay = 500;
+        $("wsBadge").className = "pill ok";
+        $("wsBadgeText").textContent = "实时已连接";
+      });
+
+      socket.addEventListener("message", (ev) => {
+        let msg = null;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch (_) {
+          return;
+        }
+        if (msg.type === "snapshot") {
+          renderSnapshot(msg.data);
+        } else if (msg.type === "telemetry") {
+          applyTelemetry(msg.data);
+        } else if (msg.type === "reply") {
+          if (msg.snapshot) renderSnapshot(msg.snapshot);
+          if (!msg.ok && msg.error) showToast(msg.error, true);
+          const item = pending.get(String(msg.id));
+          if (item) {
+            pending.delete(String(msg.id));
+            item.resolve(msg);
+          }
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        pending.forEach((p) => p.reject(new Error("ws-closed")));
+        pending.clear();
+        $("wsBadge").className = "pill warn";
+        $("wsBadgeText").textContent = "重新连接中…";
+        setTimeout(connectWs, reconnectDelay);
+        reconnectDelay = Math.min(3000, reconnectDelay * 1.5);
+      });
+    }
+
+    // 绑定交互事件
+    $("btnToggleRun").addEventListener("click", () => {
+      if (state && state.running) sendCommand("stop");
+      else sendCommand("start");
+    });
+    $("btnRestart").addEventListener("click", () => sendCommand("restart"));
+    $("btnRescanAudio").addEventListener("click", () => {
+      sendCommand("scan_devices").then((r) => {
+        if (r.result && r.result.has_virtual_cable) {
+          sendCommand("start");
+          showToast("已找到 VB-Cable，正在启动！");
+        } else {
+          showToast("还是没找到 CABLE Input，如刚装完请先重启电脑", true);
+        }
+      });
+    });
+    $("btnNoAudioMode").addEventListener("click", () => {
+      sendCommand("update_config", { no_audio: true }).then(() => sendCommand("start"));
+    });
+    $("btnTestTone").addEventListener("click", () => {
+      sendCommand("test_tone").then((r) => {
+        if (r.ok) showToast("已发出 1 秒测试音");
+      });
+    });
+    $("btnFlush").addEventListener("click", () => {
+      sendCommand("flush").then((r) => {
+        if (r.ok) showToast("已立刻静音");
+      });
+    });
+    $("btnDisconnect").addEventListener("click", () => {
+      sendCommand("disconnect").then((r) => {
+        if (r.ok) showToast("已断开当前小鲸鱼");
+      });
+    });
+    $("modeMultiBtn").addEventListener("click", () => sendCommand("update_config", { mode: "multi" }));
+    $("modeSingleBtn").addEventListener("click", () => sendCommand("update_config", { mode: "single" }));
+    $("btnClearLogs").addEventListener("click", () => sendCommand("clear_logs"));
+    $("btnRefreshDevices").addEventListener("click", () => {
+      sendCommand("scan_devices").then(() => showToast("已刷新声卡设备"));
+    });
+    $("deviceSelect").addEventListener("change", (ev) => {
+      const val = ev.target.value;
+      if (val === "__no_audio__") {
+        sendCommand("update_config", { no_audio: true });
+      } else {
+        sendCommand("update_config", { no_audio: false, device_query: val });
+      }
+    });
+    $("gainRange").addEventListener("input", (ev) => {
+      $("gainValue").textContent = Number(ev.target.value).toFixed(1) + "x";
+    });
+    $("gainRange").addEventListener("change", (ev) => {
+      sendCommand("update_config", { gain: Number(ev.target.value) });
+    });
+    $("btnCopyIp").addEventListener("click", () => copyText($("ipSelect").value, "电脑 IP"));
+    $("btnToggleCode").addEventListener("click", () => {
+      codeRevealed = !codeRevealed;
+      $("codeInput").type = codeRevealed ? "text" : "password";
+      $("btnToggleCode").textContent = codeRevealed ? "隐藏" : "显示";
+    });
+    $("codeInput").addEventListener("input", () => { codeDirty = true; });
+    $("btnApplyCode").addEventListener("click", () => {
+      sendCommand("update_config", { pairing_code: $("codeInput").value }).then((r) => {
+        if (r.ok) {
+          codeDirty = false;
+          showToast("已更新配对码");
+        }
+      });
+    });
+    $("btnCopyCode").addEventListener("click", () => copyText($("codeInput").value, "配对码"));
+    $("btnRegenCode").addEventListener("click", () => {
+      codeDirty = false;
+      sendCommand("regenerate_code").then((r) => {
+        if (r.ok) showToast("已换新配对码");
+      });
+    });
+    $("btnCopyFw").addEventListener("click", () => copyText($("fwCmd").textContent, "防火墙命令"));
+    $("btnRefreshWindows").addEventListener("click", () => {
+      sendCommand("scan_windows").then((r) => {
+        const cnt = (r.result && r.result.windows && r.result.windows.length) || 0;
+        showToast("已扫描到 " + cnt + " 个桌面窗口");
+      });
+    });
+    $("chkAutoFocus").addEventListener("change", (ev) => {
+      sendCommand("update_config", { auto_focus: ev.target.checked });
+    });
+    $("chkWinH").addEventListener("change", (ev) => {
+      sendCommand("update_config", { trigger_win_h: ev.target.checked });
+    });
+    $("chkVadKeepalive").addEventListener("change", (ev) => {
+      sendCommand("update_config", { vad_keepalive: ev.target.checked });
+    });
+
+    connectWs();
+  </script>
+</body>
+</html>

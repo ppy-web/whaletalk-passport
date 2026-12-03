@@ -1,0 +1,12 @@
+{
+  "asset": "hakimi-foreground.png",
+  "tool": "built-in image_gen.imagegen",
+  "date": "2026-12-03",
+  "references": ["148186519_p4_master1200.jpg", "chatgpt-foreground.png composition"],
+  "output_sha256": "7e710fd5bfbee5a4f30c992b4f40e6cf23d9f43851caa7ae8994187d1c528bea",
+  "actual_canvas": [1086, 1448],
+  "transparent_background": true,
+  "flash_bytes": 10243,
+  "prompt": "Generate a transparent PNG 3:4 portrait decorative foreground for a 240x320 screen, using image 1 only as a source for the Hakimi catgirl's prismatic four-point star ornaments, navy cloth, cool periwinkle and purple-pink accents, and fine pale-gold trim. Image 2 is a LAYOUT REFERENCE only: edge placement, blank middle, delicate thin decorations; replace the wings and florals with the motifs from reference 1. Composition deliberately sparse. Along the top edge, a fine silver-lavender ribbon arc with ONE small iridescent four-point star in each far corner, fine trailing gold line along the extreme top. Confine all top artwork to the first 10% of the canvas. At the bottom, soft ivory-blue ribbon curves with two small faceted periwinkle and rose four-point stars in the far opposite corners, and a very narrow pale luminous ribbon along the lower edge. Confine lower art to the bottom 15% of the canvas. Leave the bottom middle quiet and pale for two device status icons that will be overlaid later, and the top center clear for text that will be overlaid later. Center and side edges between the very top and bottom completely empty, real alpha transparency, for a character to show through. Light airy colors, clean confident linework and readable faceted stars. No cat, body, wings, people, text, letters, icons, dark frame slabs, scenery, gradients across the empty area, drop shadows, glitter noise, watermark, or baked checkerboard.",
+  "build": "tools/compile_home_foreground.py downsamples the source and encodes two edge regions as RGB565/A8 indexed Deflate bands."
+}
