@@ -244,6 +244,126 @@ class BridgeControllerTests(unittest.IsolatedAsyncioTestCase):
         busy_res = await c.play_test_tone()
         self.assertFalse(busy_res["ok"])
 
+    async def test_ptt_hotkey_auto_enter_cancel_and_hook_isolation(self) -> None:
+        import websockets
+
+        ag_port = _free_tcp_port()
+        c = BridgeController(config_path=self.cfg_path)
+        c.HOTKEY_FOCUS_DELAY_S = 0.01
+        c.HOTKEY_END_DRAIN_DELAY_S = 0.02
+        ag_default = next(t for t in c.snapshot()["config"]["targets"] if t["name"] == "antigravity")
+        self.assertEqual(ag_default["hotkey"], "ctrl+m")
+        codex_default = next(t for t in c.snapshot()["config"]["targets"] if t["name"] == "codex")
+        self.assertEqual(codex_default["hotkey"], "ctrl+shift+d")
+
+        await c.update_config(
+            {
+                "mode": "multi",
+                "host": "127.0.0.1",
+                "no_audio": True,
+                "auto_focus": True,
+                "auto_enter": True,
+                "auto_enter_delay_ms": 100,
+                "pairing_code": "1357",
+                "targets": [
+                    {"name": "antigravity", "enabled": True, "port": ag_port},
+                    {"name": "claude", "enabled": False, "port": _free_tcp_port()},
+                    {"name": "codex", "enabled": False, "port": _free_tcp_port()},
+                ],
+            }
+        )
+        start_res = await c.start_bridge()
+        self.assertTrue(start_res["ok"])
+        try:
+            url = f"ws://127.0.0.1:{ag_port}/api/realtime"
+            with (
+                mock.patch("tools.antigravity_mic_bridge.controller.focus_window_by_keywords", return_value="Antigravity") as m_focus,
+                mock.patch("tools.antigravity_mic_bridge.controller.send_hotkey", return_value=True) as m_hotkey,
+            ):
+                async with websockets.connect(url, additional_headers={"Authorization": "Bearer 1357"}) as ws:
+                    await ws.send(json.dumps(_hello_msg("bean_ptt_ctrl_m")))
+                    for _ in range(3):
+                        await ws.recv()
+
+                    # 1）正常按住对讲：开始触发 Ctrl+M -> 松手闭音再按 Ctrl+M -> 等出字后自动按 Enter。
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "1"}))
+                    ack = json.loads(await asyncio.wait_for(ws.recv(), timeout=2.0))
+                    self.assertEqual(ack, {"type": "voice.ptt.started", "captureId": "1"})
+
+                    audio_b64 = base64.b64encode(_pcm16_sine(16000, 40)).decode("ascii")
+                    await ws.send(json.dumps({"type": "input_audio_buffer.append", "audio": audio_b64}))
+                    await asyncio.sleep(0.03)
+
+                    await ws.send(json.dumps({"type": "input_audio_buffer.commit", "captureId": "1"}))
+                    res_msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=2.0))
+                    state_msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=2.0))
+                    self.assertEqual(res_msg["type"], "voice.result")
+                    self.assertEqual(state_msg["type"], "voice.state")
+
+                    await asyncio.sleep(0.18)
+                    self.assertGreaterEqual(m_focus.call_count, 2)
+                    self.assertEqual([call.args[0] for call in m_hotkey.call_args_list], ["ctrl+m", "ctrl+m", "enter"])
+
+                    # 2）取消和空录音：已开启听写后取消，只关闭 Ctrl+M，绝不误发 Enter。
+                    m_hotkey.reset_mock()
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "2"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.03)
+                    await ws.send(json.dumps({"type": "response.cancel"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.16)
+                    self.assertEqual([call.args[0] for call in m_hotkey.call_args_list], ["ctrl+m", "ctrl+m"])
+
+                    # 极短取消（开启快捷键尚未触发前取消）：应直接作废，既不误开也不误关。
+                    m_hotkey.reset_mock()
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "2b"}))
+                    await ws.recv()
+                    await ws.send(json.dumps({"type": "response.cancel"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.05)
+                    self.assertEqual([call.args[0] for call in m_hotkey.call_args_list], [])
+
+                    m_hotkey.reset_mock()
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "3"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.03)
+                    await ws.send(json.dumps({"type": "input_audio_buffer.commit", "captureId": "3"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.16)
+                    self.assertEqual([call.args[0] for call in m_hotkey.call_args_list], ["ctrl+m", "ctrl+m"])
+
+                    # 3）刚松手立刻又开启下一段：上一段待发的 Enter 应被新序号作废。
+                    m_hotkey.reset_mock()
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "4"}))
+                    await ws.recv()
+                    await ws.send(json.dumps({"type": "input_audio_buffer.append", "audio": audio_b64}))
+                    await asyncio.sleep(0.02)
+                    await ws.send(json.dumps({"type": "input_audio_buffer.commit", "captureId": "4"}))
+                    await ws.recv()
+                    await ws.recv()
+                    await asyncio.sleep(0.04)  # 第二次 Ctrl+M 关闭后、Enter 尚未触发前重开新录音
+                    await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "5"}))
+                    await ws.recv()
+                    await asyncio.sleep(0.12)
+                    self.assertNotIn("enter", [call.args[0] for call in m_hotkey.call_args_list])
+                    await ws.send(json.dumps({"type": "response.cancel"}))
+                    await ws.recv()
+
+            # 4）即便 Win32 回调抛异常，服务端也必须保持会话不断开且继续正常发回 PTT ACK。
+            with mock.patch("tools.antigravity_mic_bridge.controller.send_hotkey", side_effect=RuntimeError("win32 failed")):
+                async with websockets.connect(url, additional_headers={"Authorization": "Bearer 1357"}) as ws2:
+                    await ws2.send(json.dumps(_hello_msg("bean_ptt_exc")))
+                    for _ in range(3):
+                        await ws2.recv()
+                    await ws2.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "6"}))
+                    ack2 = json.loads(await asyncio.wait_for(ws2.recv(), timeout=2.0))
+                    self.assertEqual(ack2, {"type": "voice.ptt.started", "captureId": "6"})
+                    await ws2.send(json.dumps({"type": "response.cancel"}))
+                    cancel_state = json.loads(await asyncio.wait_for(ws2.recv(), timeout=2.0))
+                    self.assertEqual(cancel_state, {"type": "voice.state", "state": "listening"})
+        finally:
+            await c.stop_bridge()
+
 
 @unittest.skipUnless(HAS_WEBSOCKETS, "需要安装 websockets 才运行控制台集成测试")
 class BridgeConsoleServerTests(unittest.IsolatedAsyncioTestCase):

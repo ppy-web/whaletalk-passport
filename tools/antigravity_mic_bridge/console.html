@@ -705,6 +705,32 @@
 
             <div class="toggle-row">
               <div>
+                <div><strong>说完松手自动按回车发送</strong></div>
+                <div class="subtext">松开对讲或闭麦后，等听写把字打进框里就自动按 Enter 发送</div>
+              </div>
+              <label class="switch">
+                <input id="chkAutoEnter" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div><strong>等出字再回车</strong></div>
+                <div class="subtext">松手后多等一小会儿再按 Enter，避免字还没出来就提前发空</div>
+              </div>
+              <select id="autoEnterDelay" class="input" style="width: auto; min-width: 118px;">
+                <option value="300">0.3 秒</option>
+                <option value="600">0.6 秒</option>
+                <option value="1000">1.0 秒</option>
+                <option value="1200">1.2 秒（推荐）</option>
+                <option value="1800">1.8 秒</option>
+                <option value="2500">2.5 秒</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div>
                 <div><strong>连续说话防小鲸鱼息屏</strong></div>
                 <div class="subtext">持续说话超过 1 分钟时保持屏幕亮起不闭麦</div>
               </div>
@@ -1214,6 +1240,11 @@
 
       $("chkAutoFocus").checked = Boolean(cfg.auto_focus);
       $("chkWinH").checked = Boolean(cfg.trigger_win_h);
+      $("chkAutoEnter").checked = Boolean(cfg.auto_enter);
+      if (document.activeElement !== $("autoEnterDelay")) {
+        $("autoEnterDelay").value = String(cfg.auto_enter_delay_ms || 1200);
+      }
+      $("autoEnterDelay").disabled = !cfg.auto_enter;
       $("chkVadKeepalive").checked = Boolean(cfg.vad_keepalive);
 
       renderTargets(snap);
@@ -1382,6 +1413,12 @@
     });
     $("chkWinH").addEventListener("change", (ev) => {
       sendCommand("update_config", { trigger_win_h: ev.target.checked });
+    });
+    $("chkAutoEnter").addEventListener("change", (ev) => {
+      sendCommand("update_config", { auto_enter: ev.target.checked });
+    });
+    $("autoEnterDelay").addEventListener("change", (ev) => {
+      sendCommand("update_config", { auto_enter_delay_ms: Number(ev.target.value) });
     });
     $("chkVadKeepalive").addEventListener("change", (ev) => {
       sendCommand("update_config", { vad_keepalive: ev.target.checked });

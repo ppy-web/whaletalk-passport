@@ -39,6 +39,7 @@ class PassportMicBridgeServer:
         on_disconnected: Callable[[str], None] | None = None,
         on_speech_start: Callable[[str], None] | None = None,
         on_speech_end: Callable[[str], None] | None = None,
+        on_speech_cancel: Callable[[str], None] | None = None,
         log_fn: Callable[[str], None] | None = None,
     ) -> None:
         self.host = host
@@ -55,6 +56,7 @@ class PassportMicBridgeServer:
         self._on_disconnected = on_disconnected
         self._on_speech_start = on_speech_start
         self._on_speech_end = on_speech_end
+        self._on_speech_cancel = on_speech_cancel
         self._log_fn = log_fn or (lambda msg: None)
 
         self._server: Server | None = None
@@ -113,6 +115,14 @@ class PassportMicBridgeServer:
 
     def _log(self, text: str) -> None:
         self._log_fn(redact(text))
+
+    def _invoke_hook(self, hook: Callable[[str], None] | None, label: str) -> None:
+        if hook is None:
+            return
+        try:
+            hook(self.target_name)
+        except Exception as exc:
+            self._log(f"[{self.target_name}] {label}回调异常（已忽略，不影响会话）: {exc}")
 
     @staticmethod
     def _json_response(status_code: int, payload: dict[str, Any]) -> Response:
@@ -285,15 +295,20 @@ class PassportMicBridgeServer:
                             pass
                     else:
                         self._log(f"[{self.target_name}] 设备已连接: {session.instance_id or peer} ({peer})")
-                    if self._on_connected is not None:
-                        self._on_connected(self.target_name)
-
-                if not was_active and now_active and self._on_speech_start is not None:
-                    self._on_speech_start(self.target_name)
-                elif was_active and not now_active and self._on_speech_end is not None:
-                    self._on_speech_end(self.target_name)
+                    self._invoke_hook(self._on_connected, "connected")
 
                 await send_safe(events)
+                if not was_active and now_active:
+                    self._invoke_hook(self._on_speech_start, "speech_start")
+                elif was_active and not now_active:
+                    is_cancel_or_empty = (
+                        isinstance(payload, dict) and payload.get("type") == "response.cancel"
+                    ) or any(ev.get("type") == "voice.ptt.empty" for ev in events)
+                    if is_cancel_or_empty and self._on_speech_cancel is not None:
+                        self._invoke_hook(self._on_speech_cancel, "speech_cancel")
+                    else:
+                        self._invoke_hook(self._on_speech_end, "speech_end")
+
                 if session.should_close:
                     await ws.close(code=1008, reason="incompatible")
                     return
@@ -309,8 +324,7 @@ class PassportMicBridgeServer:
             was_owner = await self._release_ownership(ws, session)
             if was_owner:
                 self._log(f"[{self.target_name}] 设备已断开: {session.instance_id or peer}")
-                if self._on_disconnected is not None:
-                    self._on_disconnected(self.target_name)
+                self._invoke_hook(self._on_disconnected, "disconnected")
 
     async def start(self) -> None:
         if self._server is not None:

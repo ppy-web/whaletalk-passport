@@ -310,6 +310,16 @@ void online_toggle_target(void) {
     }
     online_target_t current=online_target_normalize(atomic_load(&selected_target));
     online_target_t next=online_target_next_enabled(current,mask);
+    if(atomic_load(&theme_link_enabled)) {
+        online_theme_t cur_theme=online_theme_normalize(atomic_load(&selected_theme));
+        online_theme_t matched=cur_theme;
+        if(online_theme_map_find_theme((uint32_t)atomic_load(&theme_target_map),next,cur_theme,&matched) &&
+           matched!=cur_theme) {
+            atomic_store(&selected_theme,(unsigned)matched);
+            atomic_store(&theme_save_failed,!atomic_load(&theme_storage_available));
+            atomic_fetch_add(&theme_revision,1);
+        }
+    }
     online_cancel();
     schedule_target_switch(next,0,true);
 }

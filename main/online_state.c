@@ -127,8 +127,7 @@ fallback:
 }
 bool online_target_resolve(const online_config_t *primary,const online_secondary_t *secondary,
                            online_target_t requested,online_config_t *resolved,online_target_t *effective) {
-    online_target_t slot=online_target_normalize((unsigned)requested)==ONLINE_TARGET_ANTIGRAVITY
-        ?ONLINE_TARGET_ANTIGRAVITY:ONLINE_TARGET_DSH;
+    online_target_t slot=online_target_normalize((unsigned)requested);
     return resolve_secondary_slot(primary,secondary,slot,resolved,effective);
 }
 void online_targets_defaults(online_targets_t *out) {
@@ -395,6 +394,26 @@ uint32_t online_theme_map_from_legacy_mask(uint16_t ag_mask) {
         if(sanitized & (1u<<i))clean|=((uint32_t)ONLINE_TARGET_ANTIGRAVITY<<(i*2u));
     }
     return clean;
+}
+bool online_theme_map_find_theme(uint32_t map,online_target_t target,
+                                 online_theme_t current,online_theme_t *out) {
+    static const online_theme_t order[]={
+        ONLINE_THEME_WHALE,ONLINE_THEME_WHALE_MAID,ONLINE_THEME_CLAUDE,
+        ONLINE_THEME_CHATGPT,ONLINE_THEME_HAKIMI,ONLINE_THEME_BACKGROUND_ONLY
+    };
+    online_target_t goal=online_target_normalize((unsigned)target);
+    online_theme_t cur=online_theme_normalize((unsigned)current);
+    if(online_theme_map_get(map,cur)==goal) {
+        if(out)*out=cur;
+        return true;
+    }
+    for(unsigned i=0;i<sizeof(order)/sizeof(order[0]);i++) {
+        if(online_theme_map_get(map,order[i])==goal) {
+            if(out)*out=order[i];
+            return true;
+        }
+    }
+    return false;
 }
 online_background_t online_background_normalize(unsigned stored) {
     return stored<ONLINE_BACKGROUND_COUNT?(online_background_t)stored:ONLINE_BACKGROUND_DAY;

@@ -18,7 +18,7 @@ DSH 的 AI Passport 连接器、ASR、Agent 与 TTS 继续由电脑端提供。
 
 以上由当前应用的真实 LVGL 渲染器生成，为**合成状态预览，并非实机截图**。
 
-手机配网页默认进入「连接鲸语」，顶部 Tab 可切换到独立的「自定义背景」页面。
+手机配网页顶部提供三个独立标签页：**「连接鲸语」**、**「多软件无线麦」** 与 **「自定义背景」**。
 
 | 连接鲸语 | 自定义背景 |
 | --- | --- |
@@ -76,7 +76,7 @@ dsh plugin --profile web add dsh-xiaomi-tts@latest
 连接电脑的 Windows 移动热点时，电脑地址通常为 `192.168.137.1`，以系统实际网卡为准。
 网页端口 `3080` 与设备接口 `3101` 独立。完整步骤与范围受限的防火墙示例见
 [中文指南](docs/guide.zh_CN.md)；English readers can use the [English guide](docs/guide.md).
-如果想把小鲸鱼直接变成 **Antigravity / Claude / Codex 的无线麦克风**（免改固件，也可双击 `tools\antigravity_mic_bridge\start-console.bat` 打开中文电脑控制台实时看状态与操作），请查看 [无线麦克风桥接指南](docs/antigravity-voice.zh_CN.md)。
+如果想把小鲸鱼同时连向 **DSH (`3101`) / Antigravity (`3102`) / Claude (`3103`) / Codex / ChatGPT (`3104`)**，通过主页双击 OK 秒切软件、开启**双向形象联动**，并配合电脑中文控制台 [start-console.bat](tools/antigravity_mic_bridge/start-console.bat) 自动唤醒听写（`Ctrl+M` / `Ctrl+Shift+D`）与松手自动回车发送，请查看 [多软件无线麦克风指南](docs/antigravity-voice.zh_CN.md)。
 
 **Host 版本要求：** 需要包含 4 位配对、会话恢复以及发送节拍补偿的连接器。
 这些配套改动独立维护在插件中；若已安装的发布版尚未包含，请使用对应的开发源码构建，

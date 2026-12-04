@@ -18,7 +18,7 @@ DEFAULT_MULTI_TARGETS: list[dict[str, Any]] = [
         "label": "Antigravity",
         "port": 3102,
         "window_keywords": ["antigravity"],
-        "hotkey": None,
+        "hotkey": "ctrl+m",
     },
     {
         "name": "claude",
@@ -32,7 +32,7 @@ DEFAULT_MULTI_TARGETS: list[dict[str, Any]] = [
         "label": "Codex",
         "port": 3104,
         "window_keywords": ["codex", "chatgpt"],
-        "hotkey": None,
+        "hotkey": "ctrl+shift+d",
     },
 ]
 

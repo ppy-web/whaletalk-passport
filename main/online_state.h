@@ -31,6 +31,8 @@ uint32_t online_theme_map_sanitize(uint32_t map);
 online_target_t online_theme_map_get(uint32_t map,online_theme_t theme);
 uint32_t online_theme_map_set(uint32_t map,online_theme_t theme,online_target_t target);
 uint32_t online_theme_map_from_legacy_mask(uint16_t ag_mask);
+bool online_theme_map_find_theme(uint32_t map,online_target_t target,
+                                 online_theme_t current,online_theme_t *out);
 /* Persisted in dsh_voice/background and used by the local settings portal. */
 typedef enum {
     ONLINE_BACKGROUND_DAY=0, ONLINE_BACKGROUND_NIGHT=1, ONLINE_BACKGROUND_CUSTOM=2, ONLINE_BACKGROUND_OFF=3,

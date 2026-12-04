@@ -386,6 +386,17 @@ int main(void) {
     assert(online_theme_map_get(map,ONLINE_THEME_HAKIMI)==ONLINE_TARGET_ANTIGRAVITY);
     assert(online_theme_map_get(map,ONLINE_THEME_CLAUDE)==ONLINE_TARGET_CLAUDE);
     assert(online_theme_map_get(map,ONLINE_THEME_CHATGPT)==ONLINE_TARGET_CODEX);
+    online_theme_t matched_theme=ONLINE_THEME_WHALE;
+    assert(online_theme_map_find_theme(map,ONLINE_TARGET_CODEX,ONLINE_THEME_WHALE,&matched_theme) &&
+           matched_theme==ONLINE_THEME_CHATGPT);
+    assert(online_theme_map_find_theme(map,ONLINE_TARGET_CLAUDE,ONLINE_THEME_CHATGPT,&matched_theme) &&
+           matched_theme==ONLINE_THEME_CLAUDE);
+    assert(online_theme_map_find_theme(map,ONLINE_TARGET_DSH,ONLINE_THEME_WHALE_MAID,&matched_theme) &&
+           matched_theme==ONLINE_THEME_WHALE_MAID);
+    assert(online_theme_map_find_theme(map,ONLINE_TARGET_DSH,ONLINE_THEME_HAKIMI,&matched_theme) &&
+           matched_theme==ONLINE_THEME_WHALE);
+    uint32_t dsh_only_map=0;
+    assert(!online_theme_map_find_theme(dsh_only_map,ONLINE_TARGET_CODEX,ONLINE_THEME_WHALE,&matched_theme));
     uint32_t legacy_map=online_theme_map_from_legacy_mask((uint16_t)(1u<<ONLINE_THEME_HAKIMI));
     assert(online_theme_map_get(legacy_map,ONLINE_THEME_HAKIMI)==ONLINE_TARGET_ANTIGRAVITY);
     assert(online_theme_map_get(legacy_map,ONLINE_THEME_CLAUDE)==ONLINE_TARGET_DSH);
@@ -413,6 +424,13 @@ int main(void) {
     assert(!strcmp(resolved.token,"0123"));
     assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_DSH,&resolved,&eff));
     assert(eff==ONLINE_TARGET_DSH && !strcmp(resolved.url,primary.url));
+    sec.port=3103;
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_CLAUDE,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_CLAUDE && !strcmp(resolved.url,"ws://192.168.1.10:3103/api/realtime"));
+    sec.port=3104;
+    assert(online_target_resolve(&primary,&sec,ONLINE_TARGET_CODEX,&resolved,&eff));
+    assert(eff==ONLINE_TARGET_CODEX && !strcmp(resolved.url,"ws://192.168.1.10:3104/api/realtime"));
+    sec.port=3102;
 
     sec.follow_ip=0;strcpy(sec.ip,"192.168.137.1");
     sec.follow_token=0;strcpy(sec.token,"5678");

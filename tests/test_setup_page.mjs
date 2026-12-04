@@ -10,7 +10,7 @@ const result=(networks=[])=>({scanned:true,networks:networks.map(ssid=>({ssid,rs
 function page({configured=false,currentFails=false,initial=result(['Home','Hotspot'])}={}) {
   const elements=new Map(),calls=[];
   for(const [tag,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g))elements.set(id,{
-    value:'',textContent:'',hidden:false,disabled:false,required:false,checked:/\bchecked\b/.test(tag),options:[],
+    value:'',textContent:'',hidden:/\bhidden\b/.test(tag),disabled:false,required:false,checked:/\bchecked\b/.test(tag),options:[],
     replaceChildren(...options){this.options=options;this.value=options[0]?.value||''},
     add(option){this.options.push(option)}
   });
@@ -108,4 +108,22 @@ test('custom IP and pairing code validation per target works cleanly',async()=>{
   assert.equal(data.targets.codex.ip,'192.168.137.1');
   assert.equal(data.targets.codex.followToken,false);
   assert.equal(data.targets.codex.token,'5678');
+});
+test('multi-software tab switches cleanly and submits combined config',async()=>{
+  const p=page({configured:true});await tick();
+  assert.equal(p.el('panelConnect').hidden,false);
+  assert.equal(p.el('panelMulti').hidden,true);
+  p.el('tabMulti').onclick({preventDefault(){}});
+  assert.equal(p.el('panelConnect').hidden,true);
+  assert.equal(p.el('panelMulti').hidden,false);
+  p.el('token').value='0012';
+  p.el('clEnabled').checked=true;p.el('clEnabled').onchange();p.el('clPort').value='3103';
+  await p.submit();
+  const data=JSON.parse(p.calls.at(-1).options.body);
+  assert.equal(data.keepWifi,true);
+  assert.equal(data.targets.claude.enabled,true);
+  assert.equal(data.targets.claude.port,3103);
+  p.el('tabConnect').onclick({preventDefault(){}});
+  assert.equal(p.el('panelConnect').hidden,false);
+  assert.equal(p.el('panelMulti').hidden,true);
 });

@@ -24,6 +24,7 @@ from .window_router import (
     list_visible_windows,
     parse_hotkey,
     select_best_window,
+    send_hotkey,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +49,8 @@ def _default_config() -> dict[str, Any]:
         "auto_focus": True,
         "trigger_win_h": False,
         "vad_keepalive": True,
+        "auto_enter": True,
+        "auto_enter_delay_ms": 1200,
         "targets": targets,
     }
 
@@ -82,10 +85,15 @@ def _build_test_tone_chunks(
 class BridgeController:
     """统一管理桥接服务启停、配置校验持久化、实时统计与事件订阅。"""
 
+    HOTKEY_FOCUS_DELAY_S: float = 0.08
+    HOTKEY_END_DRAIN_DELAY_S: float = 0.25
+
     def __init__(self, config_path: Path | str | None = None) -> None:
         self.config_path = Path(config_path) if config_path is not None else DEFAULT_UI_CONFIG_PATH
         self._lifecycle_lock = asyncio.Lock()
         self._test_tone_lock = asyncio.Lock()
+        self._speech_seq: int = 0
+        self._active_hotkey_open: bool = False
 
         self._logs: deque[dict[str, str]] = deque(maxlen=150)
         self._subscribers: set[asyncio.Queue[str]] = set()
@@ -220,9 +228,17 @@ class BridgeController:
         if merged["max_buffer_ms"] < merged["prefill_ms"] + 20:
             raise ValueError("最大缓冲上限必须至少比预缓冲大 20 ms")
 
-        for flag in ("auto_focus", "trigger_win_h", "vad_keepalive"):
+        for flag in ("auto_focus", "trigger_win_h", "vad_keepalive", "auto_enter"):
             if flag in patch:
                 merged[flag] = bool(patch[flag])
+
+        if "auto_enter_delay_ms" in patch:
+            if isinstance(patch["auto_enter_delay_ms"], bool):
+                raise ValueError("自动回车等待时间必须是整数毫秒")
+            delay_ms = int(patch["auto_enter_delay_ms"])
+            if not (100 <= delay_ms <= 5000):
+                raise ValueError("自动回车等待时间需在 100 到 5000 ms 之间")
+            merged["auto_enter_delay_ms"] = delay_ms
 
         if "targets" in patch:
             raw_targets = patch["targets"]
@@ -306,44 +322,148 @@ class BridgeController:
             return {"name": "antigravity", "label": "Antigravity", "window_keywords": ["antigravity"], "hotkey": None}
         return None
 
+    def _safe_focus(self, label: str, keywords: list[str], *, log_miss: bool = False) -> bool:
+        try:
+            matched = focus_window_by_keywords(keywords)
+            if matched:
+                self._append_log("info", f"[{label}] 已切到桌面窗口：{matched}")
+                return True
+            if log_miss:
+                self._append_log("warn", f"[{label}] 没找到匹配的桌面窗口，保持当前窗口")
+        except Exception as exc:
+            self._append_log("warn", f"[{label}] 切换桌面窗口异常: {exc}")
+        return False
+
+    def _safe_hotkey(
+        self,
+        label: str,
+        hotkey: str,
+        *,
+        log_trigger: bool = False,
+        log_msg: str | None = None,
+    ) -> None:
+        try:
+            ok = send_hotkey(hotkey)
+            if ok:
+                if log_msg:
+                    self._append_log("info", log_msg)
+                elif log_trigger:
+                    self._append_log("info", f"[{label}] 开始收音，已触发快捷键 {hotkey.upper()}")
+            else:
+                self._append_log("warn", f"[{label}] 触发快捷键 {hotkey.upper()} 未生效")
+        except Exception as exc:
+            self._append_log("warn", f"[{label}] 发送快捷键异常: {exc}")
+
+    def _schedule_hotkey(
+        self,
+        label: str,
+        hotkey: str,
+        delay_s: float,
+        expected_seq: int,
+        *,
+        log_trigger: bool,
+        log_msg: str | None = None,
+        on_fired: Callable[[], None] | None = None,
+    ) -> None:
+        def _fire() -> None:
+            if self._speech_seq != expected_seq:
+                return
+            self._safe_hotkey(label, hotkey, log_trigger=log_trigger, log_msg=log_msg)
+            if on_fired is not None:
+                on_fired()
+
+        if delay_s > 0:
+            try:
+                loop = asyncio.get_running_loop()
+                loop.call_later(delay_s, _fire)
+                return
+            except RuntimeError:
+                pass
+        _fire()
+
     def _handle_connected(self, target_name: str) -> None:
         spec = self._target_spec_by_name(target_name)
         label = spec["label"] if spec else target_name
         if self._config["mode"] == "multi" and self._config["auto_focus"] and spec:
-            matched = focus_window_by_keywords(spec["window_keywords"])
-            if matched:
-                self._append_log("info", f"[{label}] 已切到桌面窗口：{matched}")
-            else:
-                self._append_log("warn", f"[{label}] 没找到匹配的桌面窗口，保持当前窗口")
+            self._safe_focus(label, spec["window_keywords"], log_miss=True)
         self._emit_event("state")
 
     def _handle_disconnected(self, target_name: str) -> None:
         del target_name
+        self._speech_seq += 1
+        self._active_hotkey_open = False
         self._emit_event("state")
 
     def _handle_speech_start(self, target_name: str) -> None:
+        self._speech_seq += 1
+        self._active_hotkey_open = False
+        seq = self._speech_seq
         spec = self._target_spec_by_name(target_name)
         label = spec["label"] if spec else target_name
+        did_focus = False
         if self._config["mode"] == "multi" and self._config["auto_focus"] and spec:
-            focus_window_by_keywords(spec["window_keywords"])
+            did_focus = self._safe_focus(label, spec["window_keywords"], log_miss=False)
         hotkey = (spec.get("hotkey") if spec else None) or (
             "win+h" if self._config["trigger_win_h"] else None
         )
         if hotkey:
-            send_hotkey(hotkey)
-            self._append_log("info", f"[{label}] 开始收音，已触发快捷键 {hotkey.upper()}")
+            delay = self.HOTKEY_FOCUS_DELAY_S if did_focus else 0.0
+            self._schedule_hotkey(
+                label,
+                hotkey,
+                delay,
+                seq,
+                log_trigger=True,
+                on_fired=lambda: setattr(self, "_active_hotkey_open", True),
+            )
         self._emit_event("state")
 
     def _handle_speech_end(self, target_name: str) -> None:
+        seq = self._speech_seq
         spec = self._target_spec_by_name(target_name)
+        label = spec["label"] if spec else target_name
         hotkey = (spec.get("hotkey") if spec else None) or (
             "win+h" if self._config["trigger_win_h"] else None
         )
+        drain_delay = self.HOTKEY_END_DRAIN_DELAY_S if hotkey else 0.0
         if hotkey:
-            send_hotkey(hotkey)
+            self._schedule_hotkey(
+                label,
+                hotkey,
+                drain_delay,
+                seq,
+                log_trigger=False,
+                on_fired=lambda: setattr(self, "_active_hotkey_open", False),
+            )
+        if self._config["auto_enter"]:
+            enter_delay = drain_delay + (int(self._config["auto_enter_delay_ms"]) / 1000.0)
+            self._schedule_hotkey(
+                label,
+                "enter",
+                enter_delay,
+                seq,
+                log_trigger=False,
+                log_msg=f"[{label}] 已自动按回车发送",
+            )
+        self._emit_event("state")
+
+    def _handle_speech_cancel(self, target_name: str) -> None:
+        was_open = self._active_hotkey_open
+        self._speech_seq += 1
+        self._active_hotkey_open = False
+        seq = self._speech_seq
+        spec = self._target_spec_by_name(target_name)
+        label = spec["label"] if spec else target_name
+        hotkey = (spec.get("hotkey") if spec else None) or (
+            "win+h" if self._config["trigger_win_h"] else None
+        )
+        if hotkey and was_open:
+            self._schedule_hotkey(label, hotkey, 0.0, seq, log_trigger=False)
         self._emit_event("state")
 
     async def _stop_unlocked(self) -> None:
+        self._speech_seq += 1
+        self._active_hotkey_open = False
         servers = list(self._servers)
         sink = self._sink
         self._servers = []
@@ -423,6 +543,7 @@ class BridgeController:
                 on_disconnected=self._handle_disconnected,
                 on_speech_start=self._handle_speech_start,
                 on_speech_end=self._handle_speech_end,
+                on_speech_cancel=self._handle_speech_cancel,
                 log_fn=lambda m: self._append_log("info", m),
             )
             for spec in specs
