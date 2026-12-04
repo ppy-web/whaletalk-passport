@@ -15,9 +15,6 @@ import webbrowser
 from .audio_pipeline import AudioRingPipeline
 from .audio_sink import SoundDeviceAudioSink, list_output_devices, play_self_test_tone, resolve_output_device
 from .auth import generate_pairing_code, list_lan_ipv4_addresses, validate_pairing_code
-from .controller import BridgeController
-from .server import PassportMicBridgeServer
-from .ui_server import BridgeConsoleServer
 from .window_router import (
     focus_window_by_keywords,
     list_visible_windows,
@@ -114,6 +111,13 @@ def _level_bar(rms: float) -> str:
 
 
 async def _serve_forever(args: argparse.Namespace, pairing_code: str, code_source: str) -> int:
+    try:
+        from .server import PassportMicBridgeServer
+    except ImportError as exc:
+        raise RuntimeError(
+            "缺少依赖（websockets）。请先通过 start-console.bat 或 start.ps1 启动，或安装 requirements.txt。"
+        ) from exc
+
     device_info = None
     output_rate = 48000
     output_channels = 2
@@ -282,6 +286,14 @@ async def _serve_forever(args: argparse.Namespace, pairing_code: str, code_sourc
 
 
 async def _serve_ui(args: argparse.Namespace) -> int:
+    try:
+        from .controller import BridgeController
+        from .ui_server import BridgeConsoleServer
+    except ImportError as exc:
+        raise RuntimeError(
+            "缺少依赖（websockets）。请先通过 start-console.bat 或 start.ps1 启动，或安装 requirements.txt。"
+        ) from exc
+
     controller = BridgeController()
 
     patch: dict[str, Any] = {}

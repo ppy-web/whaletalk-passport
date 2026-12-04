@@ -12,15 +12,20 @@
 
 ## 推荐小白方式：打开电脑可视化控制台（免敲命令）
 
-如果你不想记命令行参数，可以直接打开仓库自带的中文网页控制台：
+支持两种方式启动同一个中文网页控制台（启动后都会自动打开 `http://127.0.0.1:3100/`，仅本机可访问）：
 
-- **双击打开**：[`tools/antigravity_mic_bridge/start-console.bat`](../tools/antigravity_mic_bridge/start-console.bat)
-- 或者在 PowerShell 运行：
-  ```powershell
-  .\tools\antigravity_mic_bridge\start.ps1 --ui
-  ```
+- **方式 1：直接下载 GitHub Release 解压包（推荐普通用户，无需克隆源码仓库）**
+  1. 前往 [GitHub Releases](https://github.com/ppy-web/whaletalk-passport/releases/latest) 下载 `whaletalk-mic-console-vX.Y.Z.zip`；
+  2. 确保已安装 Python 3.10+（勾选 `Add python.exe to PATH`）并完整解压压缩包；
+  3. 双击解压目录里的 **`start-console.bat`** 即可（首次会自动在包目录创建 `.venv`，配置保存在 `config\mic-bridge-ui-config.json`；也可在解压目录运行 `.\start.ps1 --list-devices` / `--self-test-tone` / `--multi` / `--help`）。
+- **方式 2：从源码仓库直接启动（适合开发者）**
+  - **双击打开**：[`tools/antigravity_mic_bridge/start-console.bat`](../tools/antigravity_mic_bridge/start-console.bat)
+  - 或者在仓库根目录 PowerShell 运行：
+    ```powershell
+    .\tools\antigravity_mic_bridge\start.ps1 --ui
+    ```
 
-会自动在浏览器打开本地控制台（仅本机 `127.0.0.1` 可访问），里面可以直接：
+控制台启动后可以直接：
 - 实时看到小鲸鱼有没有连上、当前切到了哪个软件（Antigravity / Claude / Codex / DSH）、麦克风实时音量跳动、以及中文动态日志；
 - 缺虚拟声卡时直接显示 3 步安装引导，还支持先切到 **无声卡联调模式** 测试连接；
 - 一键复制电脑 IP、配对码和防火墙放行命令，测试播放 440Hz 测试音、测试切换桌面窗口、实时调节音量放大（不断连）。

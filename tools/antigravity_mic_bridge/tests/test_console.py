@@ -22,9 +22,10 @@ if str(ROOT) not in sys.path:
 from tools.antigravity_mic_bridge.audio_pipeline import AudioRingPipeline
 from tools.antigravity_mic_bridge.auth import validate_pairing_code
 from tools.antigravity_mic_bridge.controller import BridgeController
-from tools.antigravity_mic_bridge.ui_server import BridgeConsoleServer
 
 HAS_WEBSOCKETS = importlib.util.find_spec("websockets") is not None
+if HAS_WEBSOCKETS:
+    from tools.antigravity_mic_bridge.ui_server import BridgeConsoleServer
 
 
 def _free_tcp_port() -> int:
@@ -316,11 +317,13 @@ class BridgeControllerTests(unittest.IsolatedAsyncioTestCase):
 
                     # 极短取消（开启快捷键尚未触发前取消）：应直接作废，既不误开也不误关。
                     m_hotkey.reset_mock()
+                    c.HOTKEY_FOCUS_DELAY_S = 0.08
                     await ws.send(json.dumps({"type": "input_audio_buffer.start", "captureId": "2b"}))
                     await ws.recv()
                     await ws.send(json.dumps({"type": "response.cancel"}))
                     await ws.recv()
-                    await asyncio.sleep(0.05)
+                    await asyncio.sleep(0.11)
+                    c.HOTKEY_FOCUS_DELAY_S = 0.01
                     self.assertEqual([call.args[0] for call in m_hotkey.call_args_list], [])
 
                     m_hotkey.reset_mock()

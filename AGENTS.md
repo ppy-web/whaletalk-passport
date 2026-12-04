@@ -26,3 +26,9 @@ NVS namespace, endpoint and partition compatibility unless a migration is reques
   Do not test source spelling, CSS/dimensions or exact documentation prose.
 - Keep guides, protocol notes, source attribution and local links current.
   Do not commit logs, credentials, NVS, firmware/ELF or local toolchain paths.
+- Every GitHub Release must follow `docs/release.zh_CN.md`: keep versions
+  aligned across `CMakeLists.txt` and `tools/antigravity_mic_bridge/__init__.py`,
+  run `python tools/package_mic_console.py` to build and verify the standalone
+  wireless mic web console zip (`whaletalk-mic-console-v<version>.zip`) and its
+  `.sha256` checksum file, and attach both assets to the Release alongside
+  up-to-date download and usage docs in `README.md`.

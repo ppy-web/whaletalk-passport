@@ -76,7 +76,30 @@ dsh plugin --profile web add dsh-xiaomi-tts@latest
 连接电脑的 Windows 移动热点时，电脑地址通常为 `192.168.137.1`，以系统实际网卡为准。
 网页端口 `3080` 与设备接口 `3101` 独立。完整步骤与范围受限的防火墙示例见
 [中文指南](docs/guide.zh_CN.md)；English readers can use the [English guide](docs/guide.md).
-如果想把小鲸鱼同时连向 **DSH (`3101`) / Antigravity (`3102`) / Claude (`3103`) / Codex / ChatGPT (`3104`)**，通过主页双击 OK 秒切软件、开启**双向形象联动**，并配合电脑中文控制台 [start-console.bat](tools/antigravity_mic_bridge/start-console.bat) 自动唤醒听写（`Ctrl+M` / `Ctrl+Shift+D`）与松手自动回车发送，请查看 [多软件无线麦克风指南](docs/antigravity-voice.zh_CN.md)。
+如果不想克隆源码仓库，也可以直接在 [GitHub Releases](https://github.com/ppy-web/whaletalk-passport/releases/latest) 下载开箱即用的电脑端无线麦中文控制台压缩包（`whaletalk-mic-console-v*.zip`），解压后双击 `start-console.bat` 即可使用。
+
+### 电脑端无线麦中文控制台（下载解压即用）
+
+想把小鲸鱼同时连向 **DSH (`3101`) / Antigravity (`3102`) / Claude (`3103`) / Codex / ChatGPT (`3104`)**，支持首页双击 OK 秒切软件、开启**双向形象联动**、自动唤醒内置听写（`Ctrl+M` / `Ctrl+Shift+D`）与松手自动回车发送，可按以下 4 步直接运行：
+
+1. **安装前置组件（仅首次）**：
+   - 安装 **Python 3.10+**（从 [Python 官网](https://www.python.org/downloads/) 安装时务必勾选 **`Add python.exe to PATH`**）；
+   - 安装免费虚拟声卡 [VB-Audio Virtual Cable](https://vb-audio.com/Cable/)（管理员运行 `VBCABLE_Setup_x64.exe` 安装后重启电脑），并在 Windows「声音设置」保持默认**输出**为你的耳机/音箱、选择 **`CABLE Output`** 作为**输入**。
+2. **下载并完整解压**：
+   - 前往 [Releases 页面](https://github.com/ppy-web/whaletalk-passport/releases/latest) 下载 `whaletalk-mic-console-vX.Y.Z.zip`（建议顺便用同目录 `*.sha256` 核对校验值）；
+   - 将压缩包**完整解压**到一个固定目录（不要直接在压缩软件预览窗内双击）。
+3. **启动中文网页控制台**：
+   - 双击解压目录里的 **`start-console.bat`**，首次运行会自动在包目录创建局部 `.venv` 并安装依赖，随后自动在浏览器打开 `http://127.0.0.1:3100/`；
+   - 如需在 PowerShell 中使用命令行能力（如检测设备或发送 440Hz 测试音），可在解压目录执行：
+     ```powershell
+     .\start.ps1 --list-devices
+     .\start.ps1 --self-test-tone
+     .\start.ps1 --list-windows
+     .\start.ps1 --help
+     ```
+4. **连接小鲸鱼**：
+   - 小鲸鱼长按 OK 进入「连接设置 → 重新配置」，手机连上热点 `DSH-Voice-*` 打开 `http://192.168.4.1`，在 **「多软件无线麦」** 页签勾选需要的软件并核对电脑 IP 与控制台显示的 4 位配对码即可。
+   - 更多玩法与排错见 [多软件无线麦克风指南](docs/antigravity-voice.zh_CN.md)。
 
 **Host 版本要求：** 需要包含 4 位配对、会话恢复以及发送节拍补偿的连接器。
 这些配套改动独立维护在插件中；若已安装的发布版尚未包含，请使用对应的开发源码构建，
@@ -104,11 +127,17 @@ Linux/macOS 激活同版本 IDF、安装本机 C 编译器后也可运行 Python
 在 `build/firmware/`。完整镜像写 `0x0` 会影响保存的配网；兼容布局上的应用更新可按
 manifest 仅写应用分区 `0x10000`。构建不会自动刷机，也不自动发布二进制。
 
+如需制作并发布 GitHub Release（必须同步打包并上传可独立下载解压即用的 `whaletalk-mic-console-vX.Y.Z.zip` 及其 `.sha256`），请遵循 [发版规则](docs/release.zh_CN.md)：
+
+```powershell
+python tools/package_mic_console.py --version vX.Y.Z --output-dir build/release
+```
+
 ## 给开发助手
 
 连接、调试与排错已沉淀为
 [whaletalk-connect-debug](.agents/skills/whaletalk-connect-debug/SKILL.md)，
-包含主机探测、无复位串口采集和日志分析脚本。先阅读 [AGENTS.md](AGENTS.md)。
+包含主机探测、无复位串口采集和日志分析脚本。先阅读 [AGENTS.md](AGENTS.md) 与 [发版规则](docs/release.zh_CN.md)。
 
 ## 来源与许可
 

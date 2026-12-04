@@ -22,8 +22,8 @@ def _import_audio_deps() -> tuple[Any, Any]:
         import sounddevice as sd
     except ImportError as exc:
         raise RuntimeError(
-            "缺少音频输出依赖（sounddevice / numpy）。请先通过 start.ps1 启动，"
-            "或在 .tools/mic-bridge-venv 中安装 tools/antigravity_mic_bridge/requirements.txt。"
+            "缺少音频输出依赖（sounddevice / numpy）。请先通过 start-console.bat 或 start.ps1 启动，"
+            "或安装 requirements.txt。"
         ) from exc
     return sd, np
 

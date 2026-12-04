@@ -8,15 +8,18 @@ import copy
 import errno
 import json
 import math
+import os
 from pathlib import Path
 import struct
 import time
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from .server import PassportMicBridgeServer
 
 from .audio_pipeline import AudioRingPipeline
 from .audio_sink import SoundDeviceAudioSink, list_output_devices, play_self_test_tone, resolve_output_device
 from .auth import generate_pairing_code, list_lan_ipv4_addresses, redact, validate_pairing_code
-from .server import PassportMicBridgeServer
 from .window_router import (
     default_ignored_pids,
     default_multi_targets,
@@ -28,7 +31,20 @@ from .window_router import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_UI_CONFIG_PATH = REPO_ROOT / ".tools" / "mic-bridge-ui-config.json"
+
+
+def default_ui_config_path() -> Path:
+    """返回网页控制台默认配置文件路径（支持环境变量、仓库源码和独立解压包）。"""
+    env_path = os.environ.get("WHALETALK_MIC_BRIDGE_CONFIG", "").strip()
+    if env_path:
+        return Path(env_path).expanduser()
+    pkg_dir = Path(__file__).resolve().parent
+    if pkg_dir.parent.name == "tools" and (pkg_dir.parent.parent / "CMakeLists.txt").exists():
+        return pkg_dir.parent.parent / ".tools" / "mic-bridge-ui-config.json"
+    return pkg_dir.parent / "config" / "mic-bridge-ui-config.json"
+
+
+DEFAULT_UI_CONFIG_PATH = default_ui_config_path()
 
 
 def _default_config() -> dict[str, Any]:
@@ -89,7 +105,7 @@ class BridgeController:
     HOTKEY_END_DRAIN_DELAY_S: float = 0.25
 
     def __init__(self, config_path: Path | str | None = None) -> None:
-        self.config_path = Path(config_path) if config_path is not None else DEFAULT_UI_CONFIG_PATH
+        self.config_path = Path(config_path) if config_path is not None else default_ui_config_path()
         self._lifecycle_lock = asyncio.Lock()
         self._test_tone_lock = asyncio.Lock()
         self._speech_seq: int = 0
@@ -529,6 +545,8 @@ class BridgeController:
         sink = SoundDeviceAudioSink(pipeline, device_info) if device_info is not None else None
         specs = self._active_specs()
         shared_owner: list[Any] = [None]
+        from .server import PassportMicBridgeServer
+
         servers = [
             PassportMicBridgeServer(
                 host=self._config["host"],
