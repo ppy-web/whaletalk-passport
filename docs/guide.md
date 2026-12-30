@@ -225,7 +225,7 @@ current conversation. IDs may contain Chinese; use the Host roster and reload it
 a new preset. The home status bar uses 70% background opacity; messages and outlined key hints
 use 60%, allowing the picture to show through while keeping controls legible.
 
-2. Enable AI Passport Connector and **generate a pairing code and enable the connection**. It displays available computer IPs and **four digits**, and listens on `0.0.0.0:3101`. Enter the computer LAN IP on the device, never `0.0.0.0`, `127.0.0.1` or the device address.
+2. Open Terminal Connector and select **Generate pairing code**. It displays available computer IPs and **four digits**, and listens on `0.0.0.0:3101`. Enter the computer LAN IP on the device, never `0.0.0.0`, `127.0.0.1` or the device address.
 3. Scan the screen's left QR code to join `DSH-Voice-*`; **no password is needed**. After joining, scan the right QR code to open `http://192.168.4.1`, then enter the computer IP and the same four digits, including leading zeros. Manual joining/address entry also works. The hotspot name is stable per device; Wi-Fi QR support depends on the phone's scanner.
 4. First-time setup also needs 2.4 GHz Wi-Fi credentials. Select 沿用当前 Wi-Fi to change only the computer address or pairing code. Port 3101 is under Advanced settings.
    Use Wi-Fi on the computer's LAN or its 2.4 GHz mobile hotspot; enable it before entering setup. If missing, use **Refresh Wi-Fi list** to scan again, or enter a hidden network manually. Reflashing is unnecessary. The setup page may briefly slow down during scanning; wait for the results.

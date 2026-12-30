@@ -62,7 +62,7 @@
 
 ### 方式 A：零改密快速切换（推荐）
 如果你平时小鲸鱼连的就是这台电脑上的 DSH：
-1. 先停掉 DSH 的 AI Passport 连接器（释放默认 `3101` 端口）。
+1. 先停掉 DSH 的「终端连接器」（释放默认 `3101` 端口）。
 2. 用**和之前一样的 4 位配对码**启动桥接服务（交互输入不留命令历史）：
    ```powershell
    .\tools\antigravity_mic_bridge\start.ps1 --prompt-code
