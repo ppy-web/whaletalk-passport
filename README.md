@@ -108,6 +108,14 @@ dsh plugin --profile web add dsh-xiaomi-tts@latest
 本次独立托管的是设备源码；配套连接器的开发改动仍需在插件仓库单独提交和发布，
 因此暂不把此仓库作为面向普通用户的一键固件发行版。
 
+## 鲸语 Android 轻量版（手机免硬件直连）
+
+仓库 `android/` 目录新增纯原生 Kotlin 安卓客户端，可将一部普通 Android 手机直接变成 DSH 的局域网语音终端（复刻同一套 GCP 7.0.0 音频协议）：
+
+- **双模式通话舞台**：默认优先按住对讲（支持上滑取消与插话打断），底部微信通话式三圆钮一键切换自由麦通话模式；支持左右跟手滑切页、上下滑 60fps 丝滑切换半身/全身、点击人物表情动作互动。
+- **内置 Live2D 与舞台背景**：内置 6 套可删除 `.livliv` 模型并保留本地离线导入预览；内置 4 套舞台背景 + 相册自定义背景图 + 实时模糊/亮暗调节。
+- 详细设计与真机说明见 [UI 设计与交互规范](docs/android-ui-preview.md)、[开发计划](docs/android-plan.zh_CN.md) 与 [真机试用记录](docs/android-preview.zh_CN.md)。
+
 ## 开发
 
 Windows PowerShell，从本仓库根目录执行：
