@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' version '9.1.1' }
+
+android {
+    namespace = 'cn.whaletalk.passport'
+    compileSdk = 37
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        applicationId = 'cn.whaletalk.passport'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 2
+        versionName = '0.2.0'
+    }
+    androidResources { noCompress += ['livliv'] }
+    buildTypes {
+        debug { applicationIdSuffix = '.dev' }
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+        // Same key and application ID as the installed pilot. No test hooks in this build.
+        preview {
+            initWith release
+            applicationIdSuffix = '.preview'
+            signingConfig = signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+        lab {
+            initWith debug
+            applicationIdSuffix = '.lab'
+            matchingFallbacks = ['debug']
+        }
+    }
+}
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'androidx.webkit:webkit:1.15.0'
+}

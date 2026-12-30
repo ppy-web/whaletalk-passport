@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Passport connector uses HTTP/WS on a user-entered local IP.
+     LanEndpoint restricts destinations and the model WebView stays offline. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

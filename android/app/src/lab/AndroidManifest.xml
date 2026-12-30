@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <instrumentation android:name="cn.whaletalk.passport.VoiceProbe" android:targetPackage="cn.whaletalk.passport.lab"/>
+    <application android:label="鲸语测试" tools:replace="android:label">
+        <activity android:name="cn.whaletalk.passport.ProbeScreen" android:exported="false"/>
+    </application>
+</manifest>

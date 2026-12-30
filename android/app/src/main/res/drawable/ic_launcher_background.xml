@@ -1,0 +1,61 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep starry-night ocean base gradient -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:offset="0.0" android:color="#FF091224" />
+                <item android:offset="0.52" android:color="#FF112344" />
+                <item android:offset="1.0" android:color="#FF193A69" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Central ocean-blue to emerald voice aura glow -->
+    <path android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="52"
+                android:gradientRadius="52">
+                <item android:offset="0.0" android:color="#5758B8FF" />
+                <item android:offset="0.58" android:color="#1639D98A" />
+                <item android:offset="1.0" android:color="#00091224" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Delicate concentric voice stage rings -->
+    <path
+        android:pathData="M54,20 A34,34 0 1,0 54,88 A34,34 0 1,0 54,20 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#3885C7FF"
+        android:strokeWidth="0.9" />
+    <path
+        android:pathData="M54,13 A41,41 0 1,0 54,95 A41,41 0 1,0 54,13 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#1C85C7FF"
+        android:strokeWidth="0.8" />
+
+    <!-- Subtle starlight sparkles -->
+    <path
+        android:pathData="M28,29 L29,31.6 L31.6,32.6 L29,33.6 L28,36.2 L27,33.6 L24.4,32.6 L27,31.6 Z"
+        android:fillColor="#E0F5D782" />
+    <path
+        android:pathData="M79,27.7 A1.3,1.3 0 1,0 79,30.3 A1.3,1.3 0 1,0 79,27.7 Z"
+        android:fillColor="#C0B5E3FF" />
+    <path
+        android:pathData="M25,71.9 A1.1,1.1 0 1,0 25,74.1 A1.1,1.1 0 1,0 25,71.9 Z"
+        android:fillColor="#A684F2C6" />
+</vector>

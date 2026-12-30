@@ -49,3 +49,9 @@ generated with built-in imagegen and resized with Pillow on 2026-11-05. They
 are provided under this repository's MIT license and are not embedded in firmware.
 See docs/background-examples.md and assets/backgrounds/examples/generation.json
 for the gallery, prompts, conversion details and output hashes.
+
+The Android lightweight client bundles LivLiv Player under the Apache License 2.0
+(see android/app/src/main/assets/player/livliv-player-Apache-2.0.txt and
+android/app/src/main/assets/player/livliv-player-NOTICE.txt). Built-in `.livliv`
+model packages under android/app/src/main/assets/models/ retain their author and
+license metadata inside each package's model.json.

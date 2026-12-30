@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob: data:; connect-src 'self' blob:; script-src 'self'; style-src 'unsafe-inline'; worker-src blob:">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;overflow:hidden;background:transparent;-webkit-tap-highlight-color:transparent}
+html,body{width:100vw;height:100vh;background:transparent;touch-action:none}
+#stage{
+  width:100vw;height:100vh;display:block;touch-action:none;
+  opacity:0;transition:opacity 240ms ease;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 var(--fade-start,64%),rgba(0,0,0,.48) var(--fade-mid,74%),transparent var(--fade-end,83%));
+  mask-image:linear-gradient(to bottom,#000 0%,#000 var(--fade-start,64%),rgba(0,0,0,.48) var(--fade-mid,74%),transparent var(--fade-end,83%));
+}
+#stage.ready{opacity:1}
+#stage.no-mask{-webkit-mask-image:none;mask-image:none}
+</style>
+</head><body><canvas id="stage"></canvas><script src="player.js"></script><script src="stage.js"></script></body></html>
